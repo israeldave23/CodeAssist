@@ -237,6 +237,9 @@ fun ChatDrawer(
     var input by remember { mutableStateOf(TextFieldValue("")) }
     var showProviders by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
+    val pocket = (backend.agent as? dev.ide.ui.backend.PocketAgent)?.pocket
+    var showMemory by remember(backend) { mutableStateOf(false) }
+    val openMemory: (() -> Unit)? = if (pocket == null) null else { { showMemory = true } }
     var showUsage by remember { mutableStateOf(false) }
     var showConnections by remember { mutableStateOf(false) }
     val usageLimits by backend.agent.usageLimits.collectAsState()
@@ -268,6 +271,11 @@ fun ChatDrawer(
     fun submit() {
         val text = input.text.trim()
         if (text.isEmpty()) return
+        if (openMemory != null && text.substringBefore(' ').equals("/memory", ignoreCase = true)) {
+            input = TextFieldValue("")
+            openMemory()
+            return
+        }
         if (needsFreeSignIn) {
             // Keep what they typed; it goes out once they are signed in.
             showFreeSignIn = true
@@ -331,6 +339,7 @@ fun ChatDrawer(
                         onManage = { showProviders = true },
                         onUsage = { showUsage = true },
                         onConnections = { showConnections = true },
+                        onMemory = openMemory,
                         onUseWithClaude = openClaude,
                     )
                 },
@@ -346,6 +355,7 @@ fun ChatDrawer(
                         onHistory = { showHistory = true },
                         onUsage = { showUsage = true },
                         onConnections = { showConnections = true },
+                        onMemory = openMemory,
                         onUseWithClaude = openClaude,
                         onSetMode = onSetMode,
                         onNew = { backend.agent.newSession() },
@@ -456,6 +466,9 @@ fun ChatDrawer(
                 onDismiss = { showFreeSignIn = false; cfg = backend.agent.config() },
             )
         }
+        if (showMemory && pocket != null) {
+            ProjectMemoryPanel(pocket) { showMemory = false }
+        }
         if (showHistory) {
             AgentHistorySheet(backend) {
                 showHistory = false
@@ -497,8 +510,12 @@ private fun Suggestions(backend: IdeBackend, input: TextFieldValue, onPick: (Tex
             backend.agent.mentionCandidates(mentionQuery)
         }
     }
-    val commands: List<UiAgentCommand> = remember(commandQuery) {
-        if (commandQuery == null) emptyList() else backend.agent.commands().filter { it.name.startsWith(commandQuery) }
+    val commands: List<UiAgentCommand> = remember(commandQuery, backend.agent) {
+        if (commandQuery == null) emptyList() else {
+            val local = if (backend.agent is dev.ide.ui.backend.PocketAgent)
+                listOf(UiAgentCommand("memory", "Open this project's local notes")) else emptyList()
+            (backend.agent.commands() + local).filter { it.name.startsWith(commandQuery) }
+        }
     }
     if (commands.isEmpty() && (mentionQuery == null || mentions.isEmpty())) return
 
@@ -575,6 +592,7 @@ private fun ChatHeader(
     onHistory: () -> Unit,
     onUsage: () -> Unit,
     onConnections: () -> Unit,
+    onMemory: (() -> Unit)?,
     onUseWithClaude: (() -> Unit)?,
     onSetMode: (UiAgentPermissionMode) -> Unit,
     onNew: () -> Unit,
@@ -609,7 +627,7 @@ private fun ChatHeader(
         headerActions?.invoke(this)
         ModeChip(cfg.mode, onSetMode)
         ChatMenu(
-            onNew = onNew, onHistory = onHistory, onManage = onManage, onUsage = onUsage, onConnections = onConnections,
+            onNew = onNew, onHistory = onHistory, onManage = onManage, onUsage = onUsage, onConnections = onConnections, onMemory = onMemory,
             onUseWithClaude = onUseWithClaude,
         )
         if (onClose != null) HideToolWindowButton(onClose)
@@ -679,6 +697,7 @@ private fun ChatMenu(
     onManage: () -> Unit,
     onUsage: () -> Unit,
     onConnections: () -> Unit,
+    onMemory: (() -> Unit)?,
     onUseWithClaude: (() -> Unit)?,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -687,6 +706,7 @@ private fun ChatMenu(
         CaDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             HeaderMenuItem(CaIcons.plus, stringResource(Res.string.chat_new)) { menuOpen = false; onNew() }
             HeaderMenuItem(CaIcons.clock, stringResource(Res.string.chat_history)) { menuOpen = false; onHistory() }
+            if (onMemory != null) HeaderMenuItem(CaIcons.layers, "Project memory") { menuOpen = false; onMemory() }
             HeaderMenuItem(CaIcons.key, stringResource(Res.string.chat_manage_keys)) { menuOpen = false; onManage() }
             HeaderMenuItem(CaIcons.layers, stringResource(Res.string.conn_menu)) { menuOpen = false; onConnections() }
             if (onUseWithClaude != null) {

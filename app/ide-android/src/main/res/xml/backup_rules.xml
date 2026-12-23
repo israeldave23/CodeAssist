@@ -10,4 +10,5 @@
 -->
 <full-backup-content>
     <exclude domain="sharedpref" path="codeassist.store.auth.xml"/>
+    <exclude domain="sharedpref" path="dga.9router.profiles.xml"/>
 </full-backup-content>

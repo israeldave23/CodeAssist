@@ -45,7 +45,7 @@ import kotlinx.coroutines.withContext
 /**
  * The plugin sandbox's window: the IDE itself, run in the `:sandbox` process the manifest gives this activity,
  * in a task of its own so it sits beside the real IDE in Recents rather than replacing it. Everything that makes
- * it a sandbox (its own home, the plugin build it loads, no ads, no analytics) is decided by the process it
+ * it a sandbox (its own home, the plugin build it loads, no analytics) is decided by the process it
  * runs in; see [dev.ide.android.plugins.SandboxProcess].
  */
 class SandboxActivity : MainActivity()

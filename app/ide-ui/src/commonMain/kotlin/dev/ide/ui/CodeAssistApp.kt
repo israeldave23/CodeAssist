@@ -72,7 +72,7 @@ fun CodeAssistApp(
     uiFont: FontFamily? = null,
     codeFont: FontFamily = rememberJetBrainsMono(),
     fileActions: FileActions = FileActions.None,
-    /** Platform advertising bridge (AdMob on Android, [AdHost.None] on desktop). Ads render only through this. */
+    /** Optional advertising bridge. All bundled hosts use [AdHost.None]. */
     adHost: AdHost = AdHost.None,
     composePreviewHost: ComposePreviewHost? = null,
     /** A `.caproj` path handed in from outside the app (Android "Open with"). When it changes to a
@@ -218,9 +218,7 @@ fun CodeAssistApp(
                     }
                 },
             ) {
-                // Occasional full-screen ad over a LONG build (Android only; inert on desktop / when ads are off).
-                // Renders nothing — it just observes the build state and asks the host to present an interstitial.
-                BuildAdInterstitial(backend, app.adController)
+                app.adController?.let { BuildAdInterstitial(backend, it) }
                 // Mouse or touch, from the last pointer event, for the parts of the UI that size and reveal by pointer.
                 PointerInputModeHost {
                     // App-wide shortcuts. At the root so they see a key on its way down (the switcher's modal keys,

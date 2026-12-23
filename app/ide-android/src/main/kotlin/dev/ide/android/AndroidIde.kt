@@ -254,6 +254,14 @@ object AndroidIde {
                 )
             }
         }
+        if (!sandbox) {
+            val storage = AndroidTokenStore(context, "dga.9router.profiles")
+            val vault = dev.ide.core.agent.RouterVault(storage::read, storage::write)
+            manager.applicationContainer.registerServiceIfAbsent(dev.ide.core.agent.ROUTER_VAULT) { vault }
+            manager.applicationContainer.registerServiceIfAbsent(dev.ide.core.agent.FIX_HISTORY) {
+                dev.ide.core.agent.FixHistory(context.noBackupFilesDir.resolve("pocket-fixes").toPath())
+            }
+        }
         val backend = IdeServicesBackend(
             initial = null, manager = manager,
             buildRunnerFactory = { svc ->
@@ -385,7 +393,6 @@ object AndroidIde {
         runCatching { backend.projects.hasLegacyData() }
         // The first dialog asks the window-layout library about folds; load it here instead.
         dev.ide.ui.platform.warmWindowFold(appContext)
-        if (!sandbox) warmWebViewCheck()
         // Whether ART has compiled the APK yet, which decides if builds and previews may start their own process.
         dev.ide.android.daemon.ArtCompiledCode.warm(appContext)
 

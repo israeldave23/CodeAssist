@@ -7,8 +7,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * The `:preview` process's own WebView data directory.
  *
- * From Android 9 a WebView data directory belongs to one process at a time, and the IDE's main process already
- * holds the default one (its ads are WebViews). A layout or Compose preview that inflates a `<WebView>` in
+ * From Android 9 a WebView data directory belongs to one process at a time, and the IDE's main process can
+ * hold the default one. A layout or Compose preview that inflates a `<WebView>` in
  * `:preview` then failed: "Using WebView from more than one process at once with the same data directory is not
  * supported", and the real-view render fell back to the legacy one. The suffix has to be set before anything in
  * the process loads WebView, so every `:preview` service calls [isolate] from its `onCreate`.

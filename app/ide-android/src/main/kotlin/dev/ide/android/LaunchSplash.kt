@@ -32,28 +32,21 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 /** The launch background: the same `@color/splash_background` the system splash and the window draw. */
 internal val SplashBackground = Color(0xFF0E0E12)
@@ -74,18 +67,18 @@ private val DEFAULT_LOGO_SIZE = 288.dp
 
 /**
  * The system's icon view is the visible circle of an adaptive icon (72dp of its 108dp canvas, scaled up);
- * the foreground layer, which is what the logo bitmap is, spans 108/72 of it.
+ * the foreground layer spans 108/72 of it.
  */
 private const val ICON_VIEW_TO_LOGO = 1.5f
 
 /** Before this, a launch is quick enough that a caption would only flash; after it, say something is happening. */
 private const val SLOW_LAUNCH_CAPTION_MS = 2_500L
 
-private val GlowColor = Color(0xFF8B5CF6)
+private val GlowColor = Color(0xFF59E6C3)
 
 /**
  * The launch screen while the engine boots: the app's logo with its caret blinking, as in an editor, over a
- * slow purple glow. No progress bar, because there is no progress to report; a blinking caret says "working"
+ * soft teal glow. No progress bar, because there is no progress to report; a blinking caret says "working"
  * in this app's own terms.
  *
  * It starts identical to the system splash (same logo, place, size and background, caret on, no glow), then
@@ -93,9 +86,7 @@ private val GlowColor = Color(0xFF8B5CF6)
  * the launch, which a fade running through them would stutter on), fades out while the logo grows a little,
  * and calls [onFinished]. With an [error] the logo stops and the error shows below it.
  *
- * The caret blinks by cross-fading the full logo with `splash_logo_body`, a copy with the caret painted out
- * (generated once from the launcher foreground). Both are summed with [BlendMode.Plus] on an offscreen layer,
- * which is an exact per-pixel blend, so the caret-on frame is the launcher logo pixel for pixel.
+ * Only the cursor changes opacity. The launcher and system splash use the same two vectors.
  */
 @Composable
 internal fun LaunchSplash(
@@ -104,8 +95,8 @@ internal fun LaunchSplash(
     error: String?,
     onFinished: () -> Unit,
 ) {
-    val logo = ImageBitmap.imageResource(R.drawable.splash_logo)
-    val body = ImageBitmap.imageResource(R.drawable.splash_logo_body)
+    val mark = painterResource(R.drawable.pocket_mark)
+    val cursor = painterResource(R.drawable.pocket_cursor)
     var origin by remember { mutableStateOf(Offset.Zero) }
 
     val motion = rememberInfiniteTransition(label = "splash")
@@ -176,7 +167,11 @@ internal fun LaunchSplash(
                 )
             }
             scale(logoScale, pivot = center) {
-                drawLogo(logo, body, caret, center, logoPx)
+                translate(center.x - logoPx / 2, center.y - logoPx / 2) {
+                    val bounds = Size(logoPx, logoPx)
+                    with(mark) { draw(bounds) }
+                    with(cursor) { draw(bounds, alpha = caret) }
+                }
             }
         }
 
@@ -192,7 +187,7 @@ internal fun LaunchSplash(
                     .padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("CodeAssist couldn't start", color = Color(0xFFE6E6EE), fontSize = 16.sp)
+                Text("DGA Pocket IDE Preview couldn't start", color = Color(0xFFE6E6EE), fontSize = 16.sp)
                 Text(
                     error,
                     color = Color(0xFF9A9AAA),
@@ -235,22 +230,3 @@ private suspend fun awaitSmoothFrames() {
 private const val SMOOTH_FRAMES = 3
 private const val SMOOTH_FRAME_NS = 24_000_000L
 private const val SETTLE_LIMIT_MS = 700L
-
-/** The logo centred on [center] at [sizePx], its caret at [caret] (1 = the launcher logo exactly, 0 = no caret). */
-private fun DrawScope.drawLogo(logo: ImageBitmap, body: ImageBitmap, caret: Float, center: Offset, sizePx: Float) {
-    val side = sizePx.roundToInt()
-    val topLeft = IntOffset((center.x - side / 2f).roundToInt(), (center.y - side / 2f).roundToInt())
-    val dst = IntSize(side, side)
-    val src = IntSize(logo.width, logo.height)
-    when {
-        caret >= 1f -> drawImage(logo, srcSize = src, dstOffset = topLeft, dstSize = dst)
-        caret <= 0f -> drawImage(body, srcSize = IntSize(body.width, body.height), dstOffset = topLeft, dstSize = dst)
-        else -> drawIntoCanvas { canvas ->
-            // Plus needs a transparent layer of its own, or it would add onto the background.
-            canvas.saveLayer(Rect(topLeft.x.toFloat(), topLeft.y.toFloat(), (topLeft.x + side).toFloat(), (topLeft.y + side).toFloat()), Paint())
-            drawImage(body, srcSize = IntSize(body.width, body.height), dstOffset = topLeft, dstSize = dst, alpha = 1f - caret, blendMode = BlendMode.Plus)
-            drawImage(logo, srcSize = src, dstOffset = topLeft, dstSize = dst, alpha = caret, blendMode = BlendMode.Plus)
-            canvas.restore()
-        }
-    }
-}

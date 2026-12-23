@@ -1,0 +1,84 @@
+package dev.ide.agent.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import dev.ide.ui.backend.PocketTools
+import dev.ide.ui.backend.ProjectMemory
+import dev.ide.ui.backend.RouterProfile
+import dev.ide.ui.theme.CodeAssistTheme
+import org.jetbrains.skia.EncodedImageFormat
+import java.io.File
+import java.lang.reflect.Proxy
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/** Opening either panel may read local state, but may never probe, save or send a request. */
+class PocketPanelsTest {
+    private val reads = mutableSetOf<String>()
+    private val tools = Proxy.newProxyInstance(PocketTools::class.java.classLoader, arrayOf(PocketTools::class.java)) {
+        proxy, method, args ->
+        when (method.name) {
+            "equals" -> proxy === args?.firstOrNull()
+            "hashCode" -> System.identityHashCode(proxy)
+            "toString" -> "PanelTest"
+            "profiles" -> listOf(
+                RouterProfile("phone", "My phone", model = "local/kotlin", hasKey = true),
+                RouterProfile("remote", "Development server", "https://example.org/v1", "sample/model"),
+            ).also { reads += "profiles" }
+            "activeProfile" -> "phone"
+            "memory" -> ProjectMemory("/projects/Sample", architecture = "Kotlin", next = "Check release build")
+                .also { reads += "memory" }
+            else -> error("Unexpected action on opening the panel: ${method.name}")
+        }
+    } as PocketTools
+
+    @Test
+    fun profilesOnNarrowPhone() {
+        render("router", dark = true, width = 320) {
+            RouterPanel(tools, selected = true, expanded = true, toggle = {}, changed = {})
+        }
+        assertTrue("profiles" in reads)
+    }
+
+    @Test
+    fun editingAProfileDoesNotSendAProbe() {
+        render("draft", dark = true, width = 360) {
+            RouterEditor(tools, RouterProfile("1", "Termux", model = "local/kotlin", hasKey = true), {}, {})
+        }
+        assertTrue(reads.isEmpty())
+    }
+
+    @Test
+    fun memoryWithSharingDisabled() {
+        render("memory", dark = false, width = 380) { ProjectMemoryPanel(tools) {} }
+        assertTrue("memory" in reads)
+    }
+
+    private fun render(name: String, dark: Boolean, width: Int, content: @Composable () -> Unit) {
+        val scene = ImageComposeScene(width = width * 2, height = 1600, density = Density(2f)) {
+            CodeAssistTheme(dark = dark) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(16.dp)) { content() }
+            }
+        }
+        try {
+            scene.render().close()
+            for (frame in 1..4) scene.render(frame * 16_666_667L).close()
+            scene.render(500_000_000L).use { image ->
+                System.getenv("SNAPSHOT_DIR")?.let { folder ->
+                    File(folder).mkdirs()
+                    File(folder, "pocket-$name.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                }
+            }
+        } finally {
+            scene.close()
+        }
+    }
+}

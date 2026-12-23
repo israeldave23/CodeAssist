@@ -478,7 +478,7 @@ class CodeAssistAppState(
         backend.settings.preference("feature.projectsStore")?.toBooleanStrictOrNull() ?: FeatureFlags.PROJECTS_STORE
 
     /** Ad gating and state, shared with every screen through `LocalAds`. */
-    val adController: AdController = AdController(backend, adHost)
+    val adController: AdController? = if (adHost.available) AdController(backend, adHost) else null
 
     /** Whether the system back gesture has somewhere in-app to go. False on the picker landing, where back
      *  exits the app as usual. */

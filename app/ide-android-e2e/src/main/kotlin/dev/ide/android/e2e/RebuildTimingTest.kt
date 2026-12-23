@@ -15,11 +15,8 @@ import org.junit.runner.RunWith
 class RebuildTimingTest : E2eTest() {
     override val clearAppData = true
 
-    // A full-screen ad over a build holds the install back until it is closed and plays a video beside the
-    // compile, so the timings would measure the ad. The app's first launch has recorded its install stamp by
-    // the time the seed is written, so this value is not reset.
     // `-e kotlincMode inprocess` compiles Kotlin in the build process instead of the compiler VM, to compare them.
-    override fun seed() = DEFAULT_SEED + ("ads.interstitials.enabled" to "false") +
+    override fun seed() = DEFAULT_SEED +
         listOfNotNull(InstrumentationRegistry.getArguments().getString("kotlincMode")?.let { "settings.buildRuntime.kotlincMode" to it })
 
     @Test

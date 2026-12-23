@@ -54,6 +54,8 @@ import dev.ide.agent.ui.generated.resources.free_ai_in_use
 import dev.ide.agent.ui.generated.resources.free_ai_section_byok
 import dev.ide.agent.ui.generated.resources.free_ai_use_this
 import dev.ide.ui.backend.IdeBackend
+import dev.ide.ui.backend.PocketAgent
+import dev.ide.ui.backend.ROUTER_ID
 import dev.ide.ui.backend.UiAgentModel
 import dev.ide.ui.backend.UiAgentProvider
 import dev.ide.ui.backend.UiOpenRouterSignIn
@@ -98,8 +100,8 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The AI provider / key manager, as a full-screen page (the app's [ExpressiveScaffold], over the whole window rather
- * than inside the chat panel). CodeAssist Free AI leads as its own card: the sign-in, or the points and the
- * rewarded-ad button. The bring-your-own-key providers follow as selectable cards; the active one expands to its key
+ * than inside the chat panel). CodeAssist Free AI leads as its own card: the sign-in or the points balance.
+ * The bring-your-own-key providers follow as selectable cards; the active one expands to its key
  * fields (and, for the custom gateway, a base URL + model). Everything auto-saves through
  * [dev.ide.ui.backend.AgentService], so the back arrow is the only way out it needs.
  * Reached from the chat header's key button and the empty-state call to action. See docs/agentic-coding.md.
@@ -150,7 +152,13 @@ internal fun AgentProvidersPage(backend: IdeBackend, onClose: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                     )
                     Text(stringResource(Res.string.chat_providers_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    cfg.providers.filter { it.id != FREE_AI_PROVIDER }.forEach { provider ->
+                    val pocket = (backend.agent as? PocketAgent)?.pocket
+                    if (pocket?.supportsProfiles == true) {
+                        RouterPanel(pocket, cfg.selectedProvider == ROUTER_ID, expanded == ROUTER_ID,
+                            toggle = { expanded = if (expanded == ROUTER_ID) null else ROUTER_ID },
+                            changed = { cfg = backend.agent.config() })
+                    }
+                    cfg.providers.filter { it.id != FREE_AI_PROVIDER && it.id != ROUTER_ID }.forEach { provider ->
                         ProviderCard(
                             provider = provider,
                             selected = provider.id == cfg.selectedProvider,
@@ -179,7 +187,7 @@ internal fun AgentProvidersPage(backend: IdeBackend, onClose: () -> Unit) {
 }
 
 /**
- * CodeAssist Free AI's card: what it is, then the sign-in (signed out) or the wallet and the rewarded-ad button
+ * CodeAssist Free AI's card: what it is, then the sign-in (signed out) or the wallet
  * (signed in), and a button to switch to it while another provider is in use.
  */
 @Composable

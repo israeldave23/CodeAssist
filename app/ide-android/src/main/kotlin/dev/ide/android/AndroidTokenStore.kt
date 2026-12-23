@@ -33,9 +33,9 @@ import javax.crypto.spec.GCMParameterSpec
  * quietly writing a bearer credential to disk. The failure is logged once per call site, not surfaced: a
  * user who has to sign in again is a smaller problem than a dialog nobody can act on.
  */
-class AndroidTokenStore(context: Context) : StoreTokenStore {
+class AndroidTokenStore(context: Context, private val vaultName: String = "codeassist.store.auth") : StoreTokenStore {
 
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences(vaultName, Context.MODE_PRIVATE)
     private val log = Log.logger("ide.store.auth")
 
     /** The last value decrypted, with what it was decrypted from: asked from screens as they compose. */
@@ -97,7 +97,7 @@ class AndroidTokenStore(context: Context) : StoreTokenStore {
 
     private fun secretKey(): SecretKey? = key ?: runCatching {
         val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        ((store.getKey(KEY_ALIAS, null) as? SecretKey) ?: generateKey()).also { key = it }
+        ((store.getKey(vaultName, null) as? SecretKey) ?: generateKey()).also { key = it }
     }.getOrElse {
         log.warn("The device keystore is unavailable (${it.javaClass.simpleName}); the sign-in stays in memory")
         null
@@ -107,7 +107,7 @@ class AndroidTokenStore(context: Context) : StoreTokenStore {
         KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).apply {
             init(
                 KeyGenParameterSpec.Builder(
-                    KEY_ALIAS,
+                    vaultName,
                     KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
                 )
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
@@ -117,10 +117,8 @@ class AndroidTokenStore(context: Context) : StoreTokenStore {
         }.generateKey()
 
     private companion object {
-        const val PREFS = "codeassist.store.auth"
         const val KEY_TOKEN = "refresh_token"
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
-        const val KEY_ALIAS = "codeassist.store.auth"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
 
         /** GCM's standard 96-bit IV and 128-bit tag: what the platform cipher produces by default. */

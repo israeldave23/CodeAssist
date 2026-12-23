@@ -38,6 +38,8 @@ import dev.ide.core.BackendContext
 import dev.ide.core.IdeServices
 import dev.ide.platform.log.Log
 import dev.ide.ui.backend.AgentService
+import dev.ide.ui.backend.PocketAgent
+import dev.ide.ui.backend.ROUTER_ID
 import dev.ide.ui.backend.UiAgentAttachment
 import dev.ide.ui.backend.UiAgentAttachmentKind
 import dev.ide.ui.backend.UiAgentSegment
@@ -93,7 +95,7 @@ import kotlin.io.path.readText
  * settings page's preferences (persisted plaintext, matching the keystore-password posture). See
  * docs/agentic-coding.md.
  */
-internal class AgentBackend(private val ctx: BackendContext) : AgentService {
+internal class AgentBackend(private val ctx: BackendContext, builds: dev.ide.ui.backend.BuildService) : AgentService, PocketAgent {
 
     private val transport = OkHttpLlmTransport()
     /**
@@ -134,6 +136,17 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
     private fun keylessPluginProvider(id: String): Boolean =
         builtinProviders.provider(id) == null && registry.provider(id)?.let(pluginAgent::keyless) == true
 
+    override val pocket = PocketActions(
+        ctx, this, builds, ctx.manager?.applicationContainer?.getServiceOrNull(ROUTER_VAULT),
+    ) { builtinProviders.provider("openai") }
+
+    internal fun routerChanged() {
+        keyPools.clear()
+        resetLoop()
+        _models.value = emptyList()
+        if (selectedProviderId() == ROUTER_ID) refreshModels()
+    }
+
     init {
         adoptFreeAiAsDefault()
     }
@@ -150,7 +163,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         if (pref(FREE_AI_DEFAULT_ADOPTED) == "true") return
         manager.setPreference("settings.$AI_PAGE.$FREE_AI_DEFAULT_ADOPTED", "true")
         val selected = pref("provider") ?: return
-        if (selected == FREE_AI) return
+        if (selected == FREE_AI || selected == ROUTER_ID) return
         val usable = if (selected == GATEWAY) {
             !pref("gatewayBaseUrl").isNullOrBlank()
         } else {
@@ -629,11 +642,22 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
 
         /** A custom gateway is often a local server (Ollama, LM Studio) that takes no key; its URL is what it needs. */
         val ready: Boolean
-            get() = if (selectedId == GATEWAY) !baseUrl.isNullOrBlank() else keys.isNotEmpty()
+            get() = when (selectedId) {
+                ROUTER_ID -> !baseUrl.isNullOrBlank() && model.isNotBlank()
+                GATEWAY -> !baseUrl.isNullOrBlank()
+                else -> keys.isNotEmpty()
+            }
     }
 
     private fun resolveConfig(): ResolvedConfig {
         val selected = pref("provider") ?: registry.providers.firstOrNull()?.id ?: "anthropic"
+        if (selected == ROUTER_ID) {
+            val route = pocket.selected()
+            val model = route?.profile?.let { p ->
+                ctx.manager?.preference(PocketActions.modelKey(p.id))?.takeIf { RouterVault.validModel(it) } ?: p.model
+            }
+            return ResolvedConfig(ROUTER_ID, "openai", route?.key, model.orEmpty(), route?.profile?.url)
+        }
         if (selected == GATEWAY) {
             return ResolvedConfig(
                 selectedId = GATEWAY,
@@ -729,13 +753,40 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
      * message to the agent would. Fails, with a message fit to show, when no provider is set up.
      */
     suspend fun oneShot(system: String, prompt: String, maxTokens: Int = ONE_SHOT_MAX_TOKENS): Result<String> {
+        return complete(resolveConfig(), system, prompt, maxTokens)
+    }
+
+    internal fun fixIdentity(): Any = resolveConfig()
+
+    internal suspend fun requestFix(identity: Any, prompt: String): String {
         val cfg = resolveConfig()
+        check(cfg == identity) { "AI provider changed. Reopen the error to confirm the destination." }
+        val result = kotlinx.coroutines.withTimeoutOrNull(90_000L) {
+            complete(cfg, BuildRepair.SYSTEM, prompt, 2048)
+        } ?: error("The model timed out. No files were changed.")
+        return result.getOrElse { error("No usable answer. Check the selected provider, model and credentials.") }
+    }
+
+    /** Test the draft profile in isolation. No saved key pool, chat, tools or project context. */
+    internal suspend fun testRoute(route: SavedRouter) {
+        val model = route.profile.model.trim()
+        require(RouterVault.validModel(model)) { "Select a model or type its exact ID." }
+        val cfg = ResolvedConfig(ROUTER_ID, "openai", route.key, model, route.profile.url)
+        val result = kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+            complete(cfg, "This is a connection check.", "Reply with OK.", 32, probe = true)
+        } ?: error("No reply in 30 seconds. Check the server or try another model.")
+        check(result.isSuccess) { "No usable reply. Check the model ID, server and API key." }
+    }
+
+    private suspend fun complete(cfg: ResolvedConfig, system: String, prompt: String, maxTokens: Int,
+                                 probe: Boolean = false): Result<String> {
         val provider = registry.provider(cfg.clientProviderId)
             ?: return Result.failure(IllegalStateException("Unknown AI provider '${cfg.selectedId}'."))
         if (!cfg.ready) {
             return Result.failure(
                 IllegalStateException(
                     when (cfg.selectedId) {
+                        ROUTER_ID -> "Select a 9Router profile in AI providers."
                         GATEWAY -> "Add the gateway's base URL in the AI tab first."
                         FREE_AI -> "Sign in to use CodeAssist Free AI, or add an API key in the AI tab."
                         else -> "Add an API key in the AI tab first."
@@ -744,7 +795,8 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             )
         }
         val model = cfg.model.ifBlank { provider.defaultModel }
-        val client = KeyFailoverClient(keyPoolFor(cfg, model)) { key ->
+        val pool = if (probe) ApiKeyPool(cfg.keys) else keyPoolFor(cfg, model)
+        val client = KeyFailoverClient(pool) { key ->
             provider.client(ProviderConfig(key, cfg.baseUrl, cfg.caCertificatePem))
         }
         val request = dev.ide.agent.LlmRequest(
@@ -764,7 +816,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
                 }
             }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it else failure = it.message ?: it.toString() }
             when {
-                text.isNotBlank() -> Result.success(text.toString())
+                text.isNotBlank() && (!probe || failure == null) -> Result.success(text.toString())
                 else -> Result.failure(IllegalStateException(failure ?: "The model returned nothing."))
             }
         }
@@ -807,7 +859,10 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         )
         val configured = cfg.ready
         return UiAgentConfig(
-            providers = builtins + gateway,
+            providers = builtins + gateway + if (pocket.supportsProfiles) {
+                val label = pocket.selected()?.profile?.name?.let { "9Router · $it" } ?: "9Router"
+                listOf(UiAgentProvider(ROUTER_ID, label, emptyList(), ""))
+            } else emptyList(),
             selectedProvider = cfg.selectedId,
             model = cfg.model,
             configured = configured,
@@ -825,7 +880,11 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
     override fun setModel(model: String) {
         val selected = selectedProviderId()
         val field = if (selected == GATEWAY) "gatewayModel" else "model.$selected"
-        ctx.manager?.setPreference("settings.$AI_PAGE.$field", model)
+        if (selected == ROUTER_ID) {
+            val profile = pocket.selected()?.profile ?: return
+            if (!RouterVault.validModel(model)) return
+            ctx.manager?.setPreference(PocketActions.modelKey(profile.id), model)
+        } else ctx.manager?.setPreference("settings.$AI_PAGE.$field", model)
         if (model.isNotBlank()) {
             val recents = (listOf(model) + recentModels().filter { it != model }).take(MAX_RECENT_MODELS)
             ctx.manager?.setPreference("settings.$AI_PAGE.recentModels.$selected", recents.joinToString("\n"))
@@ -850,6 +909,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
 
     override fun selectProvider(id: String) {
         ctx.manager?.setPreference("settings.$AI_PAGE.provider", id)
+        _models.value = emptyList()
         resetLoop()
     }
 
@@ -1013,13 +1073,19 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         val provider = registry.provider(cfg.clientProviderId) ?: return
         val key = cfg.keys.firstOrNull().orEmpty()
         if (!cfg.ready) {
-            _models.value = provider.models.map { UiAgentModel(it.id, it.displayName) }
+            _models.value = if (cfg.selectedId == ROUTER_ID) emptyList() else provider.models.map { UiAgentModel(it.id, it.displayName) }
             return
         }
         scope.launch {
             val fetched = runCatching { provider.listModels(ProviderConfig(key, cfg.baseUrl, cfg.caCertificatePem)) }
                 .getOrDefault(provider.models)
-            gatewayModelsLive = cfg.selectedId == GATEWAY && fetched !== provider.models
+            if (cfg != resolveConfig()) return@launch
+            gatewayModelsLive = (cfg.selectedId == GATEWAY || cfg.selectedId == ROUTER_ID) && fetched !== provider.models
+            if (cfg.selectedId == ROUTER_ID) {
+                _models.value = if (!gatewayModelsLive) listOf(UiAgentModel(cfg.model, cfg.model)) else
+                    fetched.filter { RouterVault.validModel(it.id) }.distinctBy { it.id }.map { UiAgentModel(it.id, it.displayName) }
+                return@launch
+            }
             val usable = fetched.filter { it.id !in missingModels }.ifEmpty { fetched }
             rememberPreferred(cfg.selectedId, provider, usable)
             _models.value = usable.map { UiAgentModel(it.id, it.displayName) }
@@ -1114,6 +1180,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         if (!cfg.ready) {
             appendError(
                 when (cfg.selectedId) {
+                    ROUTER_ID -> "Select a 9Router profile in AI providers."
                     GATEWAY -> "Add the gateway's base URL to use the agent. Tap the key icon to manage providers."
                     FREE_AI -> "Sign in to use CodeAssist Free AI. Tap the key icon, then sign in with GitHub or Google."
                     else -> "Add an API key to use the agent. Tap the key icon to manage providers."
@@ -1414,7 +1481,7 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
         val missing = kind == LlmErrorKind.NOT_FOUND.name
         if (!missing && kind != LlmErrorKind.MODEL_NOT_ON_PLAN.name && kind != LlmErrorKind.DAILY_LIMIT.name) return null
         val cfg = resolveConfig()
-        if (cfg.selectedId == GATEWAY) return gatewaySuggestion(missing, cfg.model)
+        if (cfg.selectedId == GATEWAY || cfg.selectedId == ROUTER_ID) return gatewaySuggestion(missing, cfg.model)
         val provider = registry.provider(cfg.clientProviderId) ?: return null
         exhaustedModels += cfg.model
         if (missing) {
@@ -1663,7 +1730,9 @@ internal class AgentBackend(private val ctx: BackendContext) : AgentService {
             SystemPrompt.grounding(
                 tools.tools.map { it.spec.name },
                 ctx.servicesOrNull?.let { projectInstructions(it) },
-                listOf(ModuleTools.PROMPT) + agentConnections.promptSections() + pluginAgent.instructions(),
+                // Unlike sessionContext the top-level prompt is not appended to saved chat histories.
+                listOfNotNull(ModuleTools.PROMPT, PocketMemory.context(pocket.memory())) +
+                    agentConnections.promptSections() + pluginAgent.instructions(),
             )
         }
 

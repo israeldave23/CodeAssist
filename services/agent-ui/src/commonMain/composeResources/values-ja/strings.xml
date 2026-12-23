@@ -123,12 +123,6 @@
     <string name="free_ai_signing_in">ブラウザーでサインインを完了してから、ここに戻ってください。</string>
     <string name="free_ai_points">%1$dポイント</string>
     <string name="free_ai_breakdown">今日の無料分%1$d + 保存分%2$d。無料ポイントはUTCの午前0時に%3$dにリセットされます。</string>
-    <string name="free_ai_watch_ad">広告を見る：+%1$dポイント</string>
-    <string name="free_ai_ads_left">今日の残り広告：%2$d回中%1$d回</string>
-    <string name="free_ai_ads_done">今日はこれ以上広告がありません。無料ポイントはUTCの午前0時に戻ります。</string>
-    <string name="free_ai_ad_loading">広告を読み込み中…</string>
-    <string name="free_ai_ad_failed">現在表示できる広告がありません。しばらくしてからもう一度お試しください。</string>
-    <string name="free_ai_ad_pending">ありがとうございます！まもなくポイントが反映されます。</string>
     <string name="free_ai_paused">CodeAssist Free AIは今月の残り期間、一時停止しています。ご自身のAPIキーは引き続き使えます。</string>
     <string name="free_ai_cost_hint">1ポイント = AI使用量$0.001分。Claude Haiku 5.5でのエージェントの1ステップは約1ポイントです。</string>
     <string name="free_ai_strip_points">%1$d AIポイント</string>
@@ -141,7 +135,6 @@
     <string name="free_ai_usage_points">%1$sポイント</string>
     <string name="free_ai_usage_free_today">今日の無料ポイント</string>
     <string name="free_ai_usage_daily_cap">1日の上限</string>
-    <string name="free_ai_usage_ads">今日視聴した広告：%2$d回中%1$d回（1回につき+%3$dポイント）</string>
     <string name="free_ai_usage_week">過去7日間</string>
     <string name="free_ai_usage_total">%1$sポイント · %2$dステップ</string>
     <string name="free_ai_usage_recent">最近のステップ</string>
@@ -157,7 +150,7 @@
     <string name="free_ai_usage_ago_h">%1$d時間前</string>
     <string name="free_ai_usage_ago_d">%1$d日前</string>
     <string name="free_ai_card_title">CodeAssist Free AI</string>
-    <string name="free_ai_card_pitch">APIキーなしでClaudeを使えます。支払いはポイントで行います：毎日無料分があり、広告を見るとさらにもらえます。</string>
+    <string name="free_ai_card_pitch">APIキー不要。毎日の無料ポイントでClaudeを使えます。</string>
     <string name="free_ai_in_use">使用中</string>
     <string name="free_ai_section_byok">自分のAPIキーを使う</string>
     <string name="free_ai_use_this">CodeAssist Free AIを使う</string>

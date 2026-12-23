@@ -38,7 +38,7 @@ interface IBuildCallback {
     oneway void onLaunchPluginSandbox(String apkPath);
 
     // The android "Run" install needs the user to confirm; start the OS confirmation [confirm] HERE in the UI
-    // process, which holds it while a full-screen ad is on screen (FullScreenAdGate).
+    // process, which has the foreground Activity.
     oneway void onInstallConfirm(in Intent confirm);
 
     // --- App-log forwarding (the Logcat tab). The debug app's log bridge connects to a LocalServerSocket in

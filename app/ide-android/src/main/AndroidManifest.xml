@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?><!-- The package/namespace comes from android.namespace in build.gradle.kts (AGP 9.x). -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-          xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Maven dependency resolution downloads artifacts from Maven Central (the Dependencies screen). -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -74,16 +73,6 @@
             android:supportsRtl="true"
             android:networkSecurityConfig="@xml/network_security_config"
             android:theme="@android:style/Theme.Material.NoActionBar">
-        <!-- AdMob application id, injected per build type (build.gradle.kts): debug/profile use Google's TEST
-             app id, release uses the real one. Required by the ads SDK, which crashes on initialize() if absent. -->
-        <meta-data
-                android:name="com.google.android.gms.ads.APPLICATION_ID"
-                android:value="${admobAppId}" />
-
-        <meta-data
-                android:name="com.google.android.gms.ads.flag.NATIVE_AD_DEBUGGER_ENABLED"
-                android:value="false" />
-
         <activity
                 android:name=".MainActivity"
                 android:exported="true"
@@ -368,34 +357,6 @@
             <intent-filter>
                 <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
             </intent-filter>
-        </provider>
-
-        <!-- Meta Audience Network starts itself from this provider at process start, before ad consent, and
-             costs ~0.5s of dex loading plus ~1.7s of background file hashing on every launch. The AdMob Meta
-             adapter calls AudienceNetworkAds.initialize() when mediation starts, which MainActivity defers
-             until launch has settled (ADS_STARTUP_DELAY_MS), so the network still initializes, just later. -->
-        <provider
-                android:name="com.facebook.ads.AudienceNetworkContentProvider"
-                android:authorities="${applicationId}.AudienceNetworkContentProvider"
-                tools:node="remove" />
-
-        <!-- AppLovin and Unity Ads start themselves the same way, on the main thread of every process (the build,
-             preview and sandbox processes too), before ad consent: AppLovin from its own provider, Unity from an
-             androidx.startup initializer. Unity's initialize on main shows up in the field's main-thread stall
-             reports. Both are AdMob mediation networks, and their adapters initialize them when mediation starts
-             (MainActivity defers that until launch has settled), so they still serve ads, just started later. -->
-        <provider
-                android:name="com.applovin.sdk.AppLovinInitProvider"
-                android:authorities="${applicationId}.applovininitprovider"
-                tools:node="remove" />
-        <provider
-                android:name="androidx.startup.InitializationProvider"
-                android:authorities="${applicationId}.androidx-startup"
-                android:exported="false"
-                tools:node="merge">
-            <meta-data
-                    android:name="com.unity3d.services.core.configuration.AdsSdkInitializer"
-                    tools:node="remove" />
         </provider>
     </application>
 

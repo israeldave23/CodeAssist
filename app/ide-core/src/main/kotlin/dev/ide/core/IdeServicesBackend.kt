@@ -586,7 +586,7 @@ class IdeServicesBackend(
     // sparkle toggle, and the agent loop all disappear (the UI keys these surfaces off this being Unsupported).
     // A manager-less backend (tests / single-project) has no catalog, so the agent stays wired.
     override val agent: dev.ide.ui.backend.AgentService =
-        if (manager?.env?.pluginCatalog?.isEnabled(AgentPlugin.ID) != false) AgentBackend(this)
+        if (manager?.env?.pluginCatalog?.isEnabled(AgentPlugin.ID) != false) AgentBackend(this, build)
         else dev.ide.ui.backend.AgentService.Unsupported
 
     // Version control is a disablable, non-essential plugin ([VcsPlugin.ID]). When it is off the plugin isn't
@@ -1250,6 +1250,7 @@ class IdeServicesBackend(
     }
 
     fun close() {
+        (agent as? AgentBackend)?.pocket?.clearProject()
         runCatching { Log.removeSink(errorDialogSink) }
         runCatching { analyticsScope.cancel() }
         runCatching { engineScope.cancel() }
@@ -1286,6 +1287,7 @@ class IdeServicesBackend(
 
     /** Make [next] the active project: swap it in, bump the epoch (re-keys UI state), and close the old one. */
     override fun swapEngine(next: IdeServices) {
+        (agent as? AgentBackend)?.pocket?.clearProject()
         val prev = activeServices
         publishLayoutServices(next)
         activeServices = next
@@ -1343,6 +1345,7 @@ class IdeServicesBackend(
     private var epochsIssued = 0
 
     override fun closeEngine() {
+        (agent as? AgentBackend)?.pocket?.clearProject()
         val prev = activeServices ?: return
         // A build still running would go on writing outputs into the project. Only a runner already made:
         // asking for one now would start one, compiler warm-up included.

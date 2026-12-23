@@ -22,14 +22,6 @@
     {
       "name": "maven3",
       "url": "https://cache-redirector.jetbrains.com/intellij-repository/releases"
-    },
-    {
-      "name": "maven4",
-      "url": "https://artifact.bytedance.com/repository/pangle"
-    },
-    {
-      "name": "maven5",
-      "url": "https://dl-maven-android.mintegral.com/repository/mbridge_android_sdk_oversea"
     }
   ],
   "modules": [
@@ -1549,31 +1541,6 @@
         },
         {
           "kind": "library",
-          "coordinate": "com.google.android.gms:play-services-ads:25.4.0",
-          "scope": "IMPLEMENTATION"
-        },
-        {
-          "kind": "library",
-          "coordinate": "com.google.android.ump:user-messaging-platform:4.0.0",
-          "scope": "IMPLEMENTATION"
-        },
-        {
-          "kind": "library",
-          "coordinate": "com.google.ads.mediation:facebook:6.22.0.0",
-          "scope": "IMPLEMENTATION"
-        },
-        {
-          "kind": "library",
-          "coordinate": "com.google.ads.mediation:pangle:8.2.0.4.0",
-          "scope": "IMPLEMENTATION"
-        },
-        {
-          "kind": "library",
-          "coordinate": "com.google.ads.mediation:mintegral:17.1.71.0",
-          "scope": "IMPLEMENTATION"
-        },
-        {
-          "kind": "library",
           "coordinate": "androidx.core:core:1.13.1",
           "scope": "IMPLEMENTATION"
         },
@@ -1621,7 +1588,7 @@
         },
         "versionCode": 93,
         "versionName": "3.18.2",
-        "applicationId": "com.tyron.code"
+        "applicationId": "com.dga.pocketide.preview"
       }
     },
     {

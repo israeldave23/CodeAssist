@@ -47,7 +47,6 @@ object PackageLaunchBridge {
         confirmForwarder = f
     }
 
-    /** Try to forward the OS install-confirmation [confirm] to the UI process, which holds it while a
-     *  full-screen ad is up. Returns true if it was handed off (the caller must NOT also start it). */
+    /** Returns true when the UI process took ownership of the system confirmation. */
     fun forwardInstallConfirm(confirm: Intent): Boolean = confirmForwarder?.invoke(confirm) ?: false
 }

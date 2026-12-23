@@ -149,7 +149,7 @@ kotlin.sourceSets.main { kotlin.srcDir(generateStoreConfig) }
 val desktopVersion: String = providers.gradleProperty("desktopVersion").orNull
     ?: Regex("""versionName\s*=\s*"([^"]+)"""")
         .find(rootProject.file("app/ide-android/build.gradle.kts").readText())
-        ?.groupValues?.get(1)
+        ?.groupValues?.get(1)?.substringBefore('-')
     ?: error("no versionName in app/ide-android/build.gradle.kts; pass -PdesktopVersion")
 
 // Every module of the JDK that packages the app (the Gradle daemon's JBR, which the plugin links from), less the

@@ -87,13 +87,8 @@ val relocateEquinoxCommonForArt = tasks.register<RelocateTypesInJar>("relocateEq
 }
 
 // --- bundletool's protobuf, relocated off com.google.protobuf --------------------------------------
-// bundletool (the on-device .aab builder) runs on FULL protobuf (protobuf-java, GeneratedMessageV3), while the
-// ad SDKs (Google Mobile Ads, Unity, Meta, Pangle, Mintegral) are built against protobuf LITE
-// (GeneratedMessageLite). Both live in com.google.protobuf, so only one can be dexed. We used to drop lite and
-// let the ad SDKs run on full protobuf, which mostly worked until Unity Ads: its generated classes fail ART's
-// verifier against the full runtime (`TimestampsOuterClass$Timestamps ... expected GeneratedMessageLite`), so
-// Unity never produced a bidding token and never bid. Now bundletool keeps full protobuf under a package of
-// its own, and com.google.protobuf belongs to lite.
+// The on-device .aab builder uses full protobuf. Keep it isolated so Android dependencies
+// can use the Lite runtime without colliding in the dex output.
 //
 // The new package has EXACTLY the length of the old one. Generated classes embed their serialized
 // FileDescriptorProto as string constants, and a length-changing rename inside one would corrupt the length

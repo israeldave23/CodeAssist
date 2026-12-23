@@ -1,4 +1,30 @@
-# CodeAssist
+# DGA Pocket IDE 2
+
+This personal Android build is based on [CodeAssist](https://github.com/tyron12233/CodeAssist)
+3.58.1. The application ID is `com.dga.pocketide.preview`, so it has its own projects and settings.
+Export projects from an existing installation before importing them here.
+
+Version 2.0.0-alpha02 adds a model test for 9Router, a Markdown handoff for project notes,
+and local Auto-Fix history with rebuild results and guarded restore.
+See [the Android quick start](docs/pocket-v2.md) for setup, usage and limitations.
+
+The Android app ships without ad networks, the consent SDK, or rewarded ads. The AI service
+still controls the account balance and any daily limits. Upstream hosted features may restrict
+access for separately signed builds. The project and licensing information below refer to the
+upstream project.
+
+### Build and verify the personal APK
+
+Use the checked-in Gradle wrapper with Android SDK platforms 36 and 36.1 and Build Tools 36.0.0.
+Put the Build Tools directory on your PATH. With no release keystore configured, the profile
+variant uses a local debug key. Keep that key for future updates.
+
+```sh
+./gradlew :ide-android:assembleProfile -Pcodeassist.r8=false
+python3 tools/verify_ad_free.py app/ide-android/build/outputs/apk/profile/*.apk
+```
+
+## CodeAssist
 
 [![CI](https://img.shields.io/github/actions/workflow/status/tyron12233/CodeAssist/ci.yml?branch=main&label=CI)](https://github.com/tyron12233/CodeAssist/actions)
 [![Release](https://img.shields.io/github/v/release/tyron12233/CodeAssist?display_name=tag&sort=semver)](https://github.com/tyron12233/CodeAssist/releases)

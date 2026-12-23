@@ -1,11 +1,8 @@
 package dev.ide.android.e2e
 
-import androidx.test.uiautomator.By
-
 /**
  * Sheets and overlays that can sit on top of the flow under test: first-run sheets the seed missed, the
- * learn-tour offer, the notification prompt, and test interstitial ads (the `profile` build serves Google's
- * test units). Each entry is a label that proves the interruption is up, and the control that dismisses it.
+ * learn-tour offer and the notification prompt. Each entry is a label that proves the interruption is up, and the control that dismisses it.
  */
 object Interruptions {
     private val sheets = listOf(
@@ -34,12 +31,6 @@ object Interruptions {
         // also cleared its answer). The plugins a test is about are consented through its seed, so this one is not
         // part of the test: leave it off.
         if (test.findNow(Regex("Allow .+ to run\\?")) != null && test.clickIfPresent("Don't allow")) return true
-        // Google test interstitial: close control is an ImageButton described "Interstitial close button".
-        test.device.findObject(By.desc("Interstitial close button"))?.let { it.click(); return true }
-        // The other test format: a full-screen "Test Ad" page whose close control is described just "Close".
-        if (test.findNow("Test Ad") != null) {
-            test.device.findObject(By.desc("Close"))?.let { it.click(); return true }
-        }
         return false
     }
 }

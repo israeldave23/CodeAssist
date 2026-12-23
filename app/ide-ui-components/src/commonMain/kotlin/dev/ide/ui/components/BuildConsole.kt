@@ -244,6 +244,7 @@ fun BuildConsole(
             }
         }
         if (running) Box(Modifier.chromePadding()) { RunningStrip(buildState.steps) }
+        if (canRun && backend != null) PocketFixBar(backend, buildState)
         if (!wide) tabs()
         Box(Modifier.fillMaxWidth().weight(1f)) {
             val plugin = pluginTabs.firstOrNull { it.id == activePluginTab }
