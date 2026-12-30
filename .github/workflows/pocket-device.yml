@@ -29,7 +29,7 @@ jobs:
         run: |
           echo '7fa4d3cbffcf1d289fffa0c40c32bb70e754358ac885fcd12bb15ce628f38992  ide-android-profile.apk' | sha256sum -c
           sudo chmod 666 /dev/kvm
-          sed -i 's/poll(LAUNCH_TIMEOUT, 500) { exists(home)/poll(LAUNCH_TIMEOUT, 500) { Interruptions.dismissOne(this); exists(home)/' $(find app/ide-android-e2e -name E2eTest.kt)
+          sed -i '/class AndroidBuildTest : E2eTest() {/a\    override fun seed(): Map<String, String> = emptyMap()' $(find app/ide-android-e2e -name AndroidBuildTest.kt)
           ./gradlew :ide-android-e2e:assembleProfile -Pcodeassist.r8=false --max-workers=3
           cat > check.sh <<'SCRIPT'
           set -eu
@@ -39,7 +39,6 @@ jobs:
           runner=$(adb shell pm list instrumentation | sed -n 's/^instrumentation:\([^ ]*e2e[^ ]*\) .*/\1/p' | head -1)
           test -n "$runner"
           adb shell am instrument -w -r -e class 'dev.ide.android.e2e.AndroidBuildTest#javaAndroidAppBuildsInstallsAndBundles' "$runner" | tee result
-          adb shell ls -la /sdcard/Android/data/$app/files/ || true
           adb shell dumpsys activity activities | grep 'ResumedActivity' || true
           adb shell uiautomator dump /sdcard/ui.xml || true
           adb shell cat /sdcard/ui.xml | grep -oE '(text|content-desc)="[^"]+"' | head -50 || true
