@@ -1,107 +1,154 @@
 package dev.ide.ui.screens
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.Composable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.ide.ui.RailDestination
-import dev.ide.ui.components.GlassMaterial
-import dev.ide.ui.components.GlassSurface
-import dev.ide.ui.components.IconButtonCa
+import dev.ide.ui.backend.BuildState
+import dev.ide.ui.backend.RunStatus
+import dev.ide.ui.components.CountBadge
 import dev.ide.ui.components.busyRing
-import dev.ide.ui.generated.resources.Res
-import dev.ide.ui.generated.resources.edbottomnav_source
-import dev.ide.ui.generated.resources.more
-import dev.ide.ui.generated.resources.search
+import dev.ide.ui.generated.resources.*
 import dev.ide.ui.icons.CaIcons
-import dev.ide.ui.theme.Ca
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 
-/** The phone-only bottom navigation items (the compact counterpart to the desktop side rail). Files has no
- *  tab here — the file tree is the left push drawer (edge swipe or the top-bar toggle), not a destination.
- *  Draws no surface of its own: it renders as the collapsed face of the [dev.ide.ui.components.BuildDock],
- *  which owns the glass bar and the swipe-up-to-console gesture. */
+/** Both the editor's bottom inset and the draggable dock must use the same measurements. */
+internal data class WorkspaceLayout(val rows: Int, val itemHeight: Dp, val minWidth: Dp) {
+    val height get() = itemHeight * rows + 10.dp
+}
+
+internal fun workspaceLayout(width: Dp, height: Dp, fontScale: Float, count: Int): WorkspaceLayout {
+    // Keep controls reachable at large text sizes. Very short windows use a scrollable single row.
+    val scale = fontScale.coerceAtLeast(1f)
+    val minWidth = maxOf(48.dp, (42 * scale).dp)
+    val itemHeight = maxOf(50.dp, (30 + 16 * scale).dp)
+    val rows = if (width < minWidth * count && height >= itemHeight * 6 + 40.dp) 2 else 1
+    return WorkspaceLayout(rows, itemHeight, minWidth)
+}
+
+internal class RightToolNavItem(
+    val icon: ImageVector,
+    val label: String,
+    val open: Boolean,
+    val onClick: () -> Unit,
+    val busy: Boolean = false,
+)
+
+private class Destination(
+    val label: String,
+    val icon: ImageVector,
+    val selected: Boolean = false,
+    val detail: String? = null,
+    val badge: Int = 0,
+    val busy: Boolean = false,
+    val failed: Boolean = false,
+    val onClick: () -> Unit,
+)
+
+/** A single target per destination. Build never moves when the run state changes. */
 @Composable
 internal fun BottomNav(
     selected: RailDestination?,
     onSelect: (RailDestination) -> Unit,
-    /** Whether any panel claims the source-control slot; false hides it (the VCS plugin is off). */
+    layout: WorkspaceLayout,
+    build: BuildState,
+    onBuild: () -> Unit,
     showSource: Boolean = true,
-    /** The primary RIGHT tool window (the AI chat), the phone's way into the right-hand overlay that the wide
-     *  layout reaches from its right stripe. Null when no plugin contributes one. */
     rightTool: RightToolNavItem? = null,
-    /** Unread notifications, shown on More (the phone's way into the Notifications tool window). */
     moreBadge: Int = 0,
 ) {
-    Row(
-        Modifier.fillMaxWidth().height(60.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BottomNavItem(CaIcons.search, stringResource(Res.string.search), selected == RailDestination.Search) { onSelect(RailDestination.Search) }
-        if (showSource) {
-            BottomNavItem(CaIcons.gitBranch, stringResource(Res.string.edbottomnav_source), selected == RailDestination.Source) { onSelect(RailDestination.Source) }
+    val items = mutableListOf<Destination>()
+    items += Destination(stringResource(Res.string.edchrome_files), CaIcons.folder, selected == RailDestination.Files) {
+        onSelect(RailDestination.Files)
+    }
+    items += Destination(stringResource(Res.string.search), CaIcons.search, selected == RailDestination.Search) {
+        onSelect(RailDestination.Search)
+    }
+    if (showSource) items += Destination(stringResource(Res.string.edbottomnav_source), CaIcons.gitBranch,
+        selected == RailDestination.Source) { onSelect(RailDestination.Source) }
+    if (rightTool != null) items += Destination(rightTool.label, rightTool.icon, rightTool.open,
+        detail = if (rightTool.busy) stringResource(Res.string.buildc_working) else null,
+        busy = rightTool.busy, onClick = rightTool.onClick)
+    val status = when {
+        build.stopped -> stringResource(Res.string.run_stopped)
+        build.status == RunStatus.Failed -> stringResource(Res.string.buildc_status_failed)
+        build.status == RunStatus.Running -> stringResource(Res.string.buildc_status_running)
+        build.status == RunStatus.Succeeded -> stringResource(Res.string.buildc_status_succeeded)
+        else -> stringResource(Res.string.buildc_status_idle)
+    }
+    val glyph = when {
+        build.stopped -> CaIcons.minus
+        build.status == RunStatus.Failed -> CaIcons.close
+        build.status == RunStatus.Succeeded -> CaIcons.check
+        else -> CaIcons.hammer
+    }
+    items += Destination(stringResource(Res.string.buildc_build), glyph, detail = status,
+        busy = build.status == RunStatus.Running, failed = !build.stopped && build.status == RunStatus.Failed,
+        onClick = onBuild)
+    val notifications = stringResource(Res.string.notif_title)
+    items += Destination(stringResource(Res.string.more), CaIcons.ellipsis, selected == RailDestination.More,
+        detail = if (moreBadge > 0) "$notifications · $moreBadge" else null, badge = moreBadge) {
+        onSelect(RailDestination.More)
+    }
+    Column(Modifier.fillMaxWidth().height(layout.height).padding(top = 10.dp).selectableGroup()) {
+        val columns = (items.size + layout.rows - 1) / layout.rows
+        for (group in items.chunked(columns)) {
+            // A measured row inside horizontalScroll allows a 48 dp minimum even in a tiny split window.
+            BoxWithConstraints(Modifier.fillMaxWidth().height(layout.itemHeight)) {
+                val rowWidth = maxOf(maxWidth, layout.minWidth * group.size)
+                Row(Modifier.horizontalScroll(rememberScrollState()).width(rowWidth).fillMaxHeight()) {
+                    for (item in group) WorkspaceItem(item, Modifier.weight(1f).fillMaxHeight())
+                }
+            }
         }
-        if (rightTool != null) {
-            BottomNavItem(rightTool.icon, rightTool.label, rightTool.open, busy = rightTool.busy, onClick = rightTool.onClick)
-        }
-        BottomNavItem(CaIcons.ellipsis, stringResource(Res.string.more), selected == RailDestination.More, badge = moreBadge) { onSelect(RailDestination.More) }
     }
 }
 
-/** A bottom-nav item for the RIGHT tool windows; [open] lights it while the overlay is showing. */
-internal class RightToolNavItem(
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val label: String,
-    val open: Boolean,
-    val onClick: () -> Unit,
-    /** Its work is running (the agent mid-reply): the icon animates. */
-    val busy: Boolean = false,
-)
-
 @Composable
-private fun BottomNavItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    active: Boolean,
-    badge: Int = 0,
-    busy: Boolean = false,
-    onClick: () -> Unit,
-) {
-    // The whole item is the tap target: the label sat under the icon button's bounds, so tapping the word ("AI",
-    // "Source") did nothing. One accessibility node too (the label), instead of a button plus a stray text.
-    Column(
-        Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Tab, onClick = onClick)
-            .semantics(mergeDescendants = true) { selected = active },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Box {
-            IconButtonCa(icon, label, onClick, Modifier.busyRing(busy).clearAndSetSemantics { }, active = active, iconSize = 22, boxSize = 36)
-            if (badge > 0) dev.ide.ui.components.CountBadge(badge, Modifier.align(Alignment.TopEnd))
+private fun WorkspaceItem(item: Destination, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val color = when {
+        item.failed -> colors.error
+        item.selected || item.busy -> colors.primary
+        else -> colors.onSurfaceVariant
+    }
+    Column(modifier.clip(RoundedCornerShape(12.dp))
+        .selectable(item.selected, role = Role.Tab, onClick = item.onClick)
+        .semantics(mergeDescendants = true) {
+            contentDescription = item.label
+            item.detail?.let { stateDescription = it }
+        }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(Modifier.width(46.dp).height(26.dp).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(42.dp, 26.dp).background(
+                if (item.selected) colors.secondaryContainer else Color.Transparent, RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center) {
+                Box(Modifier.size(26.dp).busyRing(item.busy), contentAlignment = Alignment.Center) {
+                    Icon(item.icon, null, Modifier.size(20.dp), tint = if (item.selected) colors.onSecondaryContainer else color)
+                }
+            }
+            if (item.badge > 0) CountBadge(item.badge, Modifier.align(Alignment.TopEnd))
         }
-        Text(label, color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, fontSize = 10.5f.sp)
+        Text(item.label, Modifier.clearAndSetSemantics { }, color = color, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, fontSize = 11.sp, lineHeight = 14.sp,
+            fontWeight = if (item.selected) FontWeight.Bold else FontWeight.Medium)
     }
 }

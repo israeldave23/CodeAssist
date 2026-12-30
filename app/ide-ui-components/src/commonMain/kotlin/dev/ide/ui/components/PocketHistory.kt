@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.semantics.*
 import dev.ide.ui.backend.*
 import dev.ide.ui.theme.Ca
 import kotlinx.coroutines.CancellationException
@@ -52,8 +54,8 @@ internal fun FixHistoryDialog(log: FixLog, tools: PocketTools, running: Boolean,
             finally { busy = false }
         }
     }
-    Dialog(onDismissRequest = ::back) {
-        Surface(shape = RoundedCornerShape(Ca.radius.xl), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.padding(12.dp).widthIn(max = 860.dp), shape = RoundedCornerShape(Ca.radius.xl), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             HistoryContent(log, selected, clearing, running, busy, error,
                 open = { selectedId = it.id }, clear = { clearing = true }, commit = ::commit, back = ::back)
         }
@@ -67,7 +69,7 @@ internal fun HistoryContent(
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(16.dp),
+    Column(Modifier.widthIn(max = 860.dp).fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(when {
@@ -92,8 +94,7 @@ internal fun HistoryContent(
                         group.forEach { item ->
                             HorizontalDivider()
                             Text(item.path, style = type.titleSmall, color = colors.primary)
-                            CodeBlock("Applied · line ${item.startLine}", item.after)
-                            CodeBlock("Restore", item.before)
+                            PocketComparison(item.after, item.before, item.startLine, restoring = true)
                         }
                         Text(if (group.size > 1) "Restore all ${group.size} files together. If any changed, review your edits first."
                             else "Restoring removes this record. If you’ve edited the file since this fix, the app will leave it untouched.",

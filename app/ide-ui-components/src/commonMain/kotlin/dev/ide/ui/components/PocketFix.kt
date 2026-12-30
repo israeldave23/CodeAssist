@@ -15,6 +15,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.semantics.*
 import dev.ide.ui.backend.*
 import dev.ide.ui.theme.Ca
 import kotlinx.coroutines.CancellationException
@@ -111,9 +113,9 @@ private fun FixReview(backend: IdeBackend, tools: PocketTools, module: String, e
     val ticket = input?.id
     DisposableEffect(ticket) { onDispose { if (ticket != null) tools.discardFix(ticket) } }
 
-    Dialog(onDismissRequest = { if (!applying) close() }) {
-        Surface(shape = RoundedCornerShape(Ca.radius.xl), color = colors.surfaceContainerHigh) {
-            Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(16.dp),
+    Dialog(onDismissRequest = { if (!applying) close() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(modifier = Modifier.padding(12.dp).widthIn(max = 860.dp), shape = RoundedCornerShape(Ca.radius.xl), color = colors.surfaceContainerHigh) {
+            Column(Modifier.widthIn(max = 860.dp).fillMaxWidth().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("AI Auto-Fix", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
@@ -140,9 +142,7 @@ private fun FixReview(backend: IdeBackend, tools: PocketTools, module: String, e
                     }
                     if (fix != null) {
                         if (fix.explanation.isNotBlank()) Text(fix.explanation, style = MaterialTheme.typography.bodyMedium)
-                        val lines = if (fix.startLine == fix.endLine) "line ${fix.startLine}" else "lines ${fix.startLine}–${fix.endLine}"
-                        CodeBlock("Before · $lines", fix.before)
-                        CodeBlock("After", fix.after)
+                        PocketComparison(fix.before, fix.after, fix.startLine)
                         if (targets.isNotEmpty()) {
                             Text("Build after approval", style = MaterialTheme.typography.labelLarge)
                             var choosing by remember { mutableStateOf(false) }

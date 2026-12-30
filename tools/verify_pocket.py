@@ -9,7 +9,7 @@ import zipfile
 
 from verify_ad_free import verify
 
-PACKAGE = "com.dga.pocketide.alpha07"
+PACKAGE = "com.dga.pocketide.alpha08"
 CERTIFICATE = "9025242a99477d11709358f96498459312f96107bba1cfb35e26ab5aaffa3904"
 
 
@@ -40,6 +40,7 @@ def metadata(apk, certificate):
             "android/MainActivity", "agent/ui/PocketPanelsKt", "core/agent/PocketActions",
             "core/agent/RouterVault", "core/agent/RouterToolCheck", "core/agent/FixHistory",
             "ui/backend/MemoryHandoffKt", "core/agent/ReviewedEdits", "agent/ui/MultiFilePanelKt",
+            "ui/components/PocketComparisonKt", "ui/screens/EditorBottomNavKt",
         )}
         for filename in archive.namelist():
             if re.fullmatch(r"classes[0-9]*\.dex", filename):

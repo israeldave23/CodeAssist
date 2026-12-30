@@ -102,7 +102,6 @@ import dev.ide.ui.components.ActivityRail
 import dev.ide.ui.components.FooterAdSlot
 import dev.ide.ui.components.BuildConsole
 import dev.ide.ui.components.BuildDock
-import dev.ide.ui.components.DockBarHeight
 import dev.ide.ui.components.FileNavigator
 import dev.ide.ui.components.FileOpKind
 import dev.ide.ui.components.FileOpRequest
@@ -881,7 +880,11 @@ internal fun CompactLayout(
     // drawer: a closed drawer composes no panel at all, so this is what reopens one where it was left.
     val panelState = rememberSaveableStateHolder()
     val drawerHeaderSlots = rememberToolWindowHeaderSlots()
-    Box(Modifier.fillMaxSize()) {
+    val rightPrimary = ToolWindowRegistry.forAnchor(ToolWindowAnchor.RIGHT).firstOrNull()
+    val showSource = leftPanels.any { it.id == LeftPanelId.SOURCE }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val barLayout = workspaceLayout(maxWidth, maxHeight, LocalDensity.current.fontScale,
+            4 + (if (showSource) 1 else 0) + (if (rightPrimary != null) 1 else 0))
         // The push drawer hosts the selected left panel; a segmented switcher on top flips between panels
         // (built-in + plugin). Opens by edge swipe, by a rightward swipe once the editor is at its horizontal
         // start (nested-scroll aware), or from the top-bar toggle.
@@ -938,15 +941,16 @@ internal fun CompactLayout(
                     // the bar, unless the console is pulled up.
                     // Room for the dock's bar, which a lesson hides (see the BuildDock below).
                     if (!keyboardOpen && !state.zenMode && !(LocalLessonBanner.current != null && state.learnFocus) && !fullScreenPreview) {
-                        androidx.compose.foundation.layout.Spacer(Modifier.height(DockBarHeight))
+                        androidx.compose.foundation.layout.Spacer(Modifier.height(barLayout.height))
                     }
                 }
                 // The bottom nav is the collapsed face of the build dock: swipe it up (or tap its build
-                // chip / the top-bar console toggle) and it expands into the build console.
+                // tab / the top-bar console toggle) and it expands into the build console.
                 BuildDock(
                     open = state.consoleOpen,
                     onOpenChange = { state.consoleOpen = it },
                     buildState = buildState,
+                    barHeight = barLayout.height,
                     // Hidden during a lesson too: Search / Source / AI are distractions there (and the AI would
                     // do the exercise). The console still opens for a run; Files and Run stay in the top bar.
                     // And while a full-screen preview pane (the layout editor's canvas) is the whole surface.
@@ -960,11 +964,13 @@ internal fun CompactLayout(
                     bar = {
                         // The right-hand tool windows open from here (and the top bar's ⋯ while typing hides this
                         // bar): the first one is the tab, the overlay's switcher reaches any others.
-                        val rightPrimary = ToolWindowRegistry.forAnchor(ToolWindowAnchor.RIGHT).firstOrNull()
                         BottomNav(
+                            layout = barLayout,
+                            build = buildState,
+                            onBuild = { state.consoleOpen = true },
                             selected = state.bottomNavSelection(),
                             onSelect = { state.onBottomNav(it) },
-                            showSource = leftPanels.any { it.id == LeftPanelId.SOURCE },
+                            showSource = showSource,
                             rightTool = rightPrimary?.let { tw ->
                                 RightToolNavItem(
                                     actionIcon(tw.iconId), LocalBackendText.current.tr(tw.title), open = state.selectedRightPanel != null,

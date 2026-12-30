@@ -42,8 +42,11 @@ class BuildDockSnapshot {
                 open = open,
                 onOpenChange = {},
                 buildState = build,
+                barHeight = dev.ide.ui.screens.workspaceLayout(210.dp, 360.dp, 1f, 5).height,
                 modifier = Modifier.align(Alignment.BottomCenter),
-                bar = { BottomNav(selected = RailDestination.Search, onSelect = {}) },
+                bar = { BottomNav(selected = RailDestination.Search, onSelect = {},
+                    layout = dev.ide.ui.screens.workspaceLayout(210.dp, 360.dp, 1f, 5),
+                    build = build, onBuild = {}) },
             ) {
                 Column(Modifier.fillMaxWidth().weight(1f).padding(14.dp)) {
                     Text("Build: app", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)

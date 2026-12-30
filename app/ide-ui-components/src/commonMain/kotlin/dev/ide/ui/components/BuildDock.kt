@@ -9,34 +9,24 @@ import androidx.compose.ui.graphics.drawOutline
 import kotlin.math.roundToInt
 import dev.ide.ui.theme.Ide
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,13 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import dev.ide.ui.backend.BuildState
 import dev.ide.ui.backend.RunStatus
-import dev.ide.ui.icons.CaIcons
 import dev.ide.ui.theme.Ca
 import dev.ide.ui.theme.Motion
-import dev.ide.ui.generated.resources.Res
-import dev.ide.ui.generated.resources.buildc_build_succeeded
-import dev.ide.ui.generated.resources.buildc_build_failed
-import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -82,7 +67,7 @@ private val DockFlingCommit = 320.dp
 
 /**
  * The compact layout's bottom **dock**: the bottom navigation bar is the collapsed state of a draggable
- * panel whose expanded state is the build console. Swiping the bar up (or tapping the build-status chip /
+ * panel whose expanded state is the build console. Swiping the bar up (or tapping the Build tab /
  * the top-bar console toggle) expands it; the nav items fade and sink away as the console content fades
  * in under a sheet-style grab handle.
  *
@@ -90,8 +75,7 @@ private val DockFlingCommit = 320.dp
  * from the console's own scrollables the drag is nested-scroll aware — scrolling up grows the dock to
  * full before the log scrolls, and dragging down past the log's top collapses it.
  *
- * While a build runs, the collapsed bar carries a thin accent progress line on its top edge and a compact
- * status chip (spinner → ✓/✗) at its right end — build state at a glance without expanding.
+ * The dock draws progress along its top edge. The navigation row owns the Build target and its status.
  *
  * [open] is the hoisted expanded/collapsed state of record ([onOpenChange] reports gesture settles; the
  * full detent is a gesture-only refinement of "open"). [hidden] removes the dock entirely (the soft
@@ -104,6 +88,7 @@ fun BuildDock(
     buildState: BuildState,
     modifier: Modifier = Modifier,
     hidden: Boolean = false,
+    barHeight: androidx.compose.ui.unit.Dp = DockBarHeight,
     /** One-shot teaching bounce: when this flips true with the dock collapsed, the bar peeks up and
      *  springs back (the swipe affordance made physical), then [onHintShown] fires so the host can
      *  persist that the hint has been seen. */
@@ -115,7 +100,7 @@ fun BuildDock(
     if (hidden) return
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val density = LocalDensity.current
-        val barPx = with(density) { DockBarHeight.toPx() }
+        val barPx = with(density) { barHeight.toPx() }
         // Clamp to at least the bar height: a degenerate measure pass (split-screen, a transient zero/short
         // maxHeight) can hand us a maxHeight below the bar, and `Animatable.updateBounds(barPx, fullPx)` below
         // then throws (lowerBound > upperBound). Reported as a top crash in the 3.8.x line.
@@ -124,7 +109,7 @@ fun BuildDock(
         val availablePx = if (constraints.hasBoundedHeight) constraints.maxHeight.toFloat()
         else LocalWindowInfo.current.containerSize.height.toFloat()
         val fullPx = maxOf(barPx, availablePx)
-        val halfPx = fullPx * HalfDetentFraction
+        val halfPx = maxOf(barPx + 1f, fullPx * HalfDetentFraction)
         val flingPx = with(density) { DockFlingCommit.toPx() }
         val scope = rememberCoroutineScope()
         val height = remember { Animatable(barPx) }
@@ -163,7 +148,7 @@ fun BuildDock(
 
         // External toggles (top-bar console button, Run auto-open, back press) animate the same height.
         // Opening lands on the detent the console was last left at; one already above half stays where it is.
-        LaunchedEffect(open, halfPx) {
+        LaunchedEffect(open, halfPx, barPx) {
             val target = when {
                 !open -> barPx
                 height.value > halfPx + 1f -> return@LaunchedEffect
@@ -259,23 +244,20 @@ fun BuildDock(
                     onDragStopped = { velocity -> settle(velocity) },
                 ),
         ) {
-            // Collapsed face: the nav items (+ build strip/chip), fading and sinking as the dock leaves
+            // Collapsed face: the nav items and progress strip, fading and sinking as the dock leaves
             // the bar detent. Gone from composition at half so it can't catch taps under the console.
             if (showBar) {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(DockBarHeight)
+                        .height(barHeight)
                         .graphicsLayer {
                             val p = progress()
                             alpha = 1f - (p * 2.5f).coerceAtMost(1f)
                             translationY = p * 18.dp.toPx()
                         },
                 ) {
-                    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { bar() }
-                        BuildStatusChip(buildState.status, onClick = { onOpenChange(true) })
-                    }
+                    bar()
                     // The persistent drag affordance: a small grab notch on the bar's top edge, warming
                     // to the accent while a build runs (the moment swiping up is most worth knowing).
                     val notch by animateColorAsState(
@@ -340,49 +322,6 @@ fun BuildDock(
                         )
                     }
                     console()
-                }
-            }
-        }
-    }
-}
-
-/**
- * The collapsed bar's build-status glance: a spinner while running, ✓/✗ once finished (also the tap
- * target that expands the dock). Grows in/out horizontally so the nav items glide rather than jump.
- */
-@Composable
-private fun BuildStatusChip(status: RunStatus, onClick: () -> Unit) {
-    AnimatedVisibility(
-        visible = status != RunStatus.Idle,
-        enter = fadeIn(tween(Motion.BASE, easing = Motion.soft)) + expandHorizontally(tween(Motion.BASE, easing = Motion.spring)),
-        exit = fadeOut(tween(Motion.FAST, easing = Motion.soft)) + shrinkHorizontally(tween(Motion.FAST, easing = Motion.soft)),
-    ) {
-        val interaction = remember { MutableInteractionSource() }
-        Box(
-            Modifier
-                .padding(end = 14.dp)
-                .size(32.dp)
-                .pressScale(interaction)
-                .background(
-                    when (status) {
-                        RunStatus.Failed -> MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
-                        RunStatus.Succeeded -> Ide.colors.success.copy(alpha = 0.16f)
-                        else -> MaterialTheme.colorScheme.primaryContainer
-                    },
-                    RoundedCornerShape(Ca.radius.pill),
-                )
-                .clickable(interaction, indication = null, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            SeasonalBuildGlyph(status, size = 20.dp) {
-                when (status) {
-                    RunStatus.Running ->
-                        CircularProgressIndicator(Modifier.size(15.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
-                    RunStatus.Succeeded ->
-                        Icon(CaIcons.check, stringResource(Res.string.buildc_build_succeeded), Modifier.size(15.dp), tint = Ide.colors.success)
-                    RunStatus.Failed ->
-                        Icon(CaIcons.close, stringResource(Res.string.buildc_build_failed), Modifier.size(15.dp), tint = MaterialTheme.colorScheme.error)
-                    RunStatus.Idle -> {}
                 }
             }
         }

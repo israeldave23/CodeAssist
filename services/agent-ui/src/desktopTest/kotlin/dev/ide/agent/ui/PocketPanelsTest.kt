@@ -101,6 +101,46 @@ class PocketPanelsTest {
         assertTrue(reads.isEmpty())
     }
 
+    @Test fun switchingFilesPreservesApprovalsWithoutWriting() {
+        val changes = listOf("Cart.kt", "CartTest.kt").map { name ->
+            SourceChange("app/src/$name", FixProposal(name, "Use the current count",
+                "val total = 0", "val total = count", 14, 14))
+        }
+        val selected = setOf("Cart.kt")
+        val index = androidx.compose.runtime.mutableIntStateOf(0)
+        val view = ImageComposeScene(width = 680, height = 1600, density = Density(2f)) {
+            CodeAssistTheme(dark = true) {
+                Surface(Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.layout.Column(Modifier.padding(16.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                        ReviewFiles(changes, index.intValue, selected, true, true, { index.intValue = it },
+                            { error("Switching files must not approve a change") })
+                    }
+                }
+            }
+        }
+        fun tap(x: Float) {
+            val p = androidx.compose.ui.geometry.Offset(x, 140f)
+            view.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press, p)
+            view.sendPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Release, p)
+            view.render().close()
+        }
+        try {
+            repeat(4) { view.render().close() }
+            tap(193f)
+            kotlin.test.assertEquals(1, index.intValue)
+            System.getenv("SNAPSHOT_DIR")?.let { folder ->
+                File(folder).mkdirs()
+                view.render().use { image ->
+                    File(folder, "pocket-file-review.png").writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+                }
+            }
+            tap(80f)
+            kotlin.test.assertEquals(0, index.intValue)
+            assertTrue(reads.isEmpty())
+        } finally { view.close() }
+    }
+
     private fun render(name: String, dark: Boolean, width: Int, content: @Composable () -> Unit) {
         val scene = ImageComposeScene(width = width * 2, height = 1600, density = Density(2f)) {
             CodeAssistTheme(dark = dark) {

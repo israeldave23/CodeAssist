@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import dev.ide.ui.icons.CaIcons
 import dev.ide.ui.theme.CodeAssistTheme
 import org.jetbrains.skia.EncodedImageFormat
@@ -23,6 +24,8 @@ class BusyNavSnapshot {
                     BottomNav(
                         selected = null,
                         onSelect = {},
+                        layout = workspaceLayout(411.dp, 720.dp, 1f, 6),
+                        build = dev.ide.ui.backend.BuildState(), onBuild = {},
                         rightTool = RightToolNavItem(CaIcons.sparkle, "AI", open = false, onClick = {}, busy = true),
                     )
                 }

@@ -1,5 +1,18 @@
 package dev.ide.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import dev.ide.ui.generated.resources.edview_action_go_to_file
+import dev.ide.ui.generated.resources.tab_open_files
+import dev.ide.ui.generated.resources.notif_show_more
+import dev.ide.ui.generated.resources.notif_show_less
+import dev.ide.ui.generated.resources.unsaved_close_title
+import dev.ide.ui.generated.resources.zen_mode
 import dev.ide.ui.generated.resources.notif_more_row_desc
 import dev.ide.ui.generated.resources.notif_title
 import androidx.compose.runtime.getValue
@@ -144,7 +157,7 @@ internal fun DestinationSheets(
     // Outlives the sheet: a plugin row closes the sheet as it runs, and a scope inside it would cancel the run.
     val actionScope = rememberCoroutineScope()
     val navigator = LocalPluginNavigator.current
-    BottomSheet(visible = state.moreOpen, onDismiss = { state.moreOpen = false }, heightFraction = 0.45f) {
+    BottomSheet(visible = state.moreOpen, onDismiss = { state.moreOpen = false }, heightFraction = 0.70f) {
         // The rows are UI-side actions resolved from the registry; the host bridges them to the app's
         // navigation callbacks. Adding a row is a registration (see BuiltInUiActions), not an edit here.
         val moreHost = remember(state) {
@@ -158,6 +171,7 @@ internal fun DestinationSheets(
         val placed = rememberPlacedActions(state, UiActionPlaces.MORE_MENU, activePath, refreshKey = state.moreOpen)
         MoreSheetContent(
             host = moreHost,
+            workspace = { WorkspaceShortcuts(state) },
             placedActions = placed,
             onPlacedAction = { id ->
                 state.moreOpen = false
@@ -201,6 +215,7 @@ internal fun MoreSheetContent(
      *  after the registry's rows. */
     placedActions: List<UiActionItem> = emptyList(),
     onPlacedAction: (String) -> Unit = {},
+    workspace: @Composable () -> Unit = {},
 ) {
     UiPluginHost.ensureLoaded()
     val actions = UiActionRegistry.forPlace(UiActionPlaces.MORE_MENU, host)
@@ -208,7 +223,8 @@ internal fun MoreSheetContent(
     // has been lifted above it (issue #994).
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp)) {
         Text(stringResource(Res.string.more), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 10.dp))
+            modifier = Modifier.semantics { heading() }.padding(start = 6.dp, top = 4.dp, bottom = 10.dp))
+        workspace()
         if (onOpenNotifications != null) MoreRow(
             actionIcon("bell"), stringResource(Res.string.notif_title), stringResource(Res.string.notif_more_row_desc),
             badge = notificationsUnread, onClick = onOpenNotifications,
@@ -243,9 +259,68 @@ private fun MoreRow(
         ) { androidx.compose.material3.Icon(icon, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary) }
         Column(Modifier.weight(1f)) {
             Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-            if (subtitle.isNotEmpty()) Text(subtitle, color = MaterialTheme.colorScheme.outline, style = MaterialTheme.typography.labelSmall)
+            if (subtitle.isNotEmpty()) Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
         if (badge > 0) dev.ide.ui.components.CountBadge(badge)
         androidx.compose.material3.Icon(CaIcons.chevronRight, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.outline)
+    }
+}
+
+/** Operate on the live tab, not a fresh copy of its file. An open tab can contain unsaved text. */
+@Composable
+private fun WorkspaceShortcuts(state: IdeUiState) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    var expanded by remember(state, state.moreOpen) { mutableStateOf(false) }
+    MoreRow(CaIcons.search, stringResource(Res.string.edview_action_go_to_file), "") {
+        state.moreOpen = false
+        state.paletteFilter = PaletteFilter.Files.name
+        state.paletteOpen = true
+    }
+    if (state.openFiles.isEmpty()) return
+    val title = stringResource(Res.string.tab_open_files)
+    val disclosure = stringResource(if (expanded) Res.string.notif_show_less else Res.string.notif_show_more)
+    androidx.compose.material3.Surface(
+        color = colors.surfaceContainerHigh, shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = disclosure) { expanded = !expanded }
+                .heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(CaIcons.layers, null, Modifier.size(20.dp), tint = colors.primary)
+                Text("$title · ${state.openFiles.size}", Modifier.weight(1f), style = type.titleSmall)
+                androidx.compose.material3.Icon(if (expanded) CaIcons.chevronUp else CaIcons.chevronDown, null)
+            }
+            if (expanded) {
+                val root = state.backend.project.rootPath.trimEnd('/') + "/"
+                for (file in state.openTabsByRecency()) {
+                    val active = file === state.active
+                    androidx.compose.runtime.key(file.tabId) {
+                        Column(Modifier.fillMaxWidth()
+                            .background(if (active) colors.secondaryContainer else colors.surfaceContainerHigh)
+                            .selectable(active, role = Role.Tab) {
+                                val index = state.openFiles.indexOfFirst { it === file }
+                                if (index >= 0) {
+                                    state.moreOpen = false
+                                    state.selectTab(index)
+                                }
+                            }.heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.Center) {
+                            Text(file.name, style = type.titleSmall,
+                                color = if (active) colors.onSecondaryContainer else colors.onSurface)
+                            val folder = file.path.removePrefix(root).substringBeforeLast('/', "")
+                            if (folder.isNotBlank()) Text(folder, style = type.bodySmall,
+                                color = if (active) colors.onSecondaryContainer else colors.onSurfaceVariant)
+                            if (file.modified) Text(stringResource(Res.string.unsaved_close_title),
+                                style = type.labelMedium, color = if (active) colors.onSecondaryContainer else colors.primary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    MoreRow(CaIcons.expand, stringResource(Res.string.zen_mode), "") {
+        state.moreOpen = false
+        state.setZen(true)
     }
 }
