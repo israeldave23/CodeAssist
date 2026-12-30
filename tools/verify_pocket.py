@@ -9,7 +9,7 @@ import zipfile
 
 from verify_ad_free import verify
 
-PACKAGE = "com.dga.pocketide.testing"
+PACKAGE = "com.dga.pocketide.alpha07"
 CERTIFICATE = "827425a4ce3fcfdee43564305dafdc2d3553309ac0c9d624331edaef5f113e4d"
 
 
@@ -39,7 +39,7 @@ def metadata(apk, certificate):
         classes = {f"Ldev/ide/{cls};".encode() for cls in (
             "android/MainActivity", "agent/ui/PocketPanelsKt", "core/agent/PocketActions",
             "core/agent/RouterVault", "core/agent/RouterToolCheck", "core/agent/FixHistory",
-            "ui/backend/MemoryHandoffKt",
+            "ui/backend/MemoryHandoffKt", "core/agent/ReviewedEdits", "agent/ui/MultiFilePanelKt",
         )}
         for filename in archive.namelist():
             if re.fullmatch(r"classes[0-9]*\.dex", filename):

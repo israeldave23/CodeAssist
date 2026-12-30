@@ -19,7 +19,7 @@ Start and end are inclusive absolute line numbers in the provided window and mus
 Keep indentation. Never echo line numbers in the replacement. Do not add dependencies, suppress tests, weaken
 security or change unrelated behavior. If insufficient context, return {"reason":"what the user should check"}."""
     private const val MAX_FILE = 512 * 1024
-    private val secret = Regex("""(?i)(?:-----BEGIN [A-Z ]*PRIVATE KEY|Bearer\s+\S{8,}|(?:api[_-]?key|password|secret|token)\s*[:=]\s*["']?[\w.+/-]{5,}|\b(?:sk-|ghp_|github_pat_|AIza)[\w-]{12,})""")
+    internal val secret = Regex("""(?i)(?:-----BEGIN [A-Z ]*PRIVATE KEY|Bearer\s+\S{8,}|(?:api[_-]?key|password|secret|token)\s*[:=]\s*["']?[\w.+/-]{5,}|\b(?:sk-|ghp_|github_pat_|AIza)[\w-]{12,})""")
 
     /** An object identity check binds the human approval to the same open project even after close/reopen. */
     class Snapshot(val project: Any, val root: Path, val physicalRoot: Path, val file: Path, val original: String,

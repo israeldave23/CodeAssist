@@ -44,7 +44,7 @@ internal fun FixHistoryDialog(log: FixLog, tools: PocketTools, running: Boolean,
                     tools.clearHistory(log.revision)
                     close("History cleared")
                 } else if (selected != null) {
-                    tools.restoreFix(selected)
+                    if (selected.batchId == null) tools.restoreFix(selected) else tools.restoreEdits(log.group(selected))
                     close("Restored · build to check")
                 }
             } catch (e: CancellationException) { throw e }
@@ -82,33 +82,39 @@ internal fun HistoryContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when {
                     clearing -> {
-                        Text("Delete all Auto-Fix records for this project? Your source files will stay as they are. You won’t be able to undo these fixes here.",
+                        Text("Delete all reviewed edit and Auto-Fix records for this project? Your source files will stay as they are. You won’t be able to undo these fixes here.",
                             style = type.bodyMedium)
                     }
                     selected != null -> {
-                        Text(selected.path, style = type.titleSmall, color = colors.primary)
+                        val group = log.group(selected)
                         CheckLabel(selected)
                         selected.task?.let { Text(it, style = type.bodySmall, color = colors.onSurfaceVariant) }
-                        CodeBlock("Applied · line ${selected.startLine}", selected.after)
-                        CodeBlock("Restore", selected.before)
-                        Text("Restoring removes this record. If you’ve edited the file since this fix, the app will leave it untouched.",
+                        group.forEach { item ->
+                            HorizontalDivider()
+                            Text(item.path, style = type.titleSmall, color = colors.primary)
+                            CodeBlock("Applied · line ${item.startLine}", item.after)
+                            CodeBlock("Restore", item.before)
+                        }
+                        Text(if (group.size > 1) "Restore all ${group.size} files together. If any changed, review your edits first."
+                            else "Restoring removes this record. If you’ve edited the file since this fix, the app will leave it untouched.",
                             style = type.bodySmall, color = colors.onSurfaceVariant)
                     }
                     log.damaged -> Text("Fix history is unreadable. Clear it to start a new history.", color = colors.error)
                     else -> {
                         Text("Up to $FIX_LOG_LIMIT fixes on this device, newest first. Choose a fix to compare the code.",
                             style = type.bodySmall, color = colors.onSurfaceVariant)
-                        for (entry in log.entries) {
+                        for (entry in log.entries.distinctBy { it.batchId ?: it.id }) {
+                            val count = log.group(entry).size
                             Surface(onClick = { open(entry) }, shape = RoundedCornerShape(Ca.radius.md),
                                 color = colors.surfaceContainerHighest) {
                                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(entry.path.substringAfterLast('/'), style = type.titleSmall,
+                                    Text(if (count > 1) "Multi-file edit · $count files" else entry.path.substringAfterLast('/'), style = type.titleSmall,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     entry.path.substringBeforeLast('/', "").takeIf { it.isNotEmpty() }?.let {
                                         Text(it, style = type.bodySmall, color = colors.onSurfaceVariant, maxLines = 2,
                                             overflow = TextOverflow.Ellipsis)
                                     }
-                                    Text("Line ${entry.startLine} · ${age(entry.appliedAt)}", style = type.bodySmall)
+                                    Text(if (count > 1) age(entry.appliedAt) else "Line ${entry.startLine} · ${age(entry.appliedAt)}", style = type.bodySmall)
                                     CheckLabel(entry)
                                 }
                             }
@@ -122,7 +128,11 @@ internal fun HistoryContent(
                     Button(commit, Modifier.fillMaxWidth(), enabled = !busy && !running,
                         colors = ButtonDefaults.buttonColors(containerColor = if (clearing) colors.error else colors.primary,
                             contentColor = if (clearing) colors.onError else colors.onPrimary)) {
-                        Text(if (clearing) "Delete fix history" else "Restore previous code")
+                        Text(when {
+                            clearing -> "Delete fix history"
+                            selected != null && log.group(selected).size > 1 -> "Restore ${log.group(selected).size} files"
+                            else -> "Restore previous code"
+                        })
                     }
                 } else {
                     TextButton(clear, enabled = !running) { Text("Clear history", color = colors.error) }

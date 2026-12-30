@@ -100,6 +100,7 @@ internal class PocketActions(
     override val historyChanges: StateFlow<Int> = changes
     @Volatile private var verification: Job? = null
     internal fun clearProject() {
+        review.set(null)
         pending = null
         suggestion = null
         verification?.cancel()
@@ -110,6 +111,99 @@ internal class PocketActions(
         check(!host.chatState.value.busy) { "Wait for the current AI turn to finish." }
         check(ctx.buildRunnerFor(ctx.services).buildState.value.status != RunStatus.Running) { "Wait for the current build." }
     }
+    private data class Draft(val session: ReviewedEdits.Session, val edits: List<BuildRepair.Edit>? = null)
+    private val review = java.util.concurrent.atomic.AtomicReference<Draft?>(null)
+    private val requestLock = kotlinx.coroutines.sync.Mutex()
+
+    override suspend fun sourceCatalog(): SourceCatalog {
+        val project = checkNotNull(ctx.servicesOrNull) { "Open a project in the editor first." }
+        val result = withContext(Dispatchers.IO) { ReviewedEdits.catalog(project.workspaceRoot) }
+        check(project === ctx.servicesOrNull) { "Project changed. Reopen Multi-file edit." }
+        return result
+    }
+
+    override suspend fun prepareEdits(goal: String, paths: List<String>, includeGuide: Boolean) = ctx.background {
+        val project = ctx.services
+        checkIdle()
+        val identity = host.fixIdentity()
+        val cfg = host.config()
+        check(cfg.configured) { "Choose a provider and model in AI settings first." }
+        val name = cfg.providers.firstOrNull { it.id == cfg.selectedProvider }?.displayName ?: cfg.selectedProvider
+        val destination = listOf(name, cfg.model.ifBlank { "Default model" }).joinToString(" · ")
+        val session = ReviewedEdits.prepare(project, project.workspaceRoot, goal, paths, includeGuide,
+            destination, identity, project::readCurrentText)
+        check(project === ctx.servicesOrNull && host.fixIdentity() == identity) { "Project or model changed. Start again." }
+        review.set(Draft(session))
+        session.request
+    }
+
+    override fun discardEdits(id: String) {
+        val draft = review.get() ?: return
+        if (draft.session.request.id == id) review.compareAndSet(draft, null)
+    }
+
+    private fun draft(id: String) = checkNotNull(review.get()?.takeIf { it.session.request.id == id }) {
+        "This review expired. Choose the files again."
+    }
+
+    override suspend fun proposeEdits(id: String): List<SourceChange> {
+        check(requestLock.tryLock()) { "A multi-file request is already running." }
+        try {
+            val draft = draft(id)
+            val session = draft.session
+            check(draft.edits == null) { "Review the existing suggestion first." }
+            ctx.background {
+                checkIdle()
+                session.verify(ctx.services, ctx.services::readCurrentText)
+                check(review.get() === draft) { "This review expired." }
+            }
+            val answer = host.requestEdits(session.identity, session.prompt())
+            return ctx.background {
+                checkIdle()
+                check(session.identity == host.fixIdentity()) { "AI provider changed. Start a new review." }
+                session.verify(ctx.services, ctx.services::readCurrentText)
+                val edits = ReviewedEdits.parse(session, answer)
+                check(review.compareAndSet(draft, Draft(session, edits))) { "This review expired." }
+                edits.map { SourceChange(it.snapshot.input.path, it.proposal) }
+            }
+        } finally {
+            requestLock.unlock()
+        }
+    }
+
+    override suspend fun applyEdits(id: String, approved: Set<String>, verificationTask: String?) = ctx.interactive {
+        val project = ctx.services
+        val draft = draft(id)
+        fun guard() {
+            checkWriting(project)
+            check(host.fixIdentity() == draft.session.identity) { "AI provider changed. Request a new review." }
+        }
+        guard()
+        val edits = checkNotNull(draft.edits) { "Request a preview first." }.filter { it.proposal.id in approved }
+        require(edits.isNotEmpty() && edits.size == approved.size) { "Select at least one reviewed change." }
+        require(verificationTask == null || verificationTask in verificationTargets(builds.runTasks(), "")) {
+            "That build is unavailable. Choose Apply only."
+        }
+        draft.session.verify(project, project::readCurrentText)
+        check(review.compareAndSet(draft, null)) { "This review expired." }
+        try {
+            history.applyBatch(id, edits, verificationTask, project::readCurrentText,
+                { path, text -> save(project, path, text) }, ::guard)
+        } finally {
+            changes.update { it + 1 }
+        }
+        submitVerification(project, edits.first().proposal.id, verificationTask)
+    }
+
+    override suspend fun restoreEdits(entries: List<FixEntry>) = ctx.interactive {
+        val project = ctx.services
+        checkWriting(project)
+        history.restoreBatch(project.workspaceRoot, entries, project::readCurrentText,
+            { path, text -> save(project, path, text) }) { checkWriting(project) }
+        verification?.cancel()
+        changes.update { it + 1 }
+    }
+
     override suspend fun prepareFix(diagnostic: BuildDiagnosticUi): FixInput = ctx.background {
         val project = ctx.services
         checkIdle()
@@ -176,10 +270,14 @@ internal class PocketActions(
         }
         discardFix(id)
         changes.update { it + 1 }
+        submitVerification(project, id, verificationTask)
+    }
+
+    private fun submitVerification(project: IdeServices, id: String, verificationTask: String?): Boolean {
         verification?.cancel()
-        if (verificationTask == null || project !== ctx.servicesOrNull) return@background false
+        if (verificationTask == null || project !== ctx.servicesOrNull) return false
         // The edit is already saved. A build launch failure must not invite a second application.
-        try {
+        return try {
             observeBuild(project, id)
             builds.runTask(verificationTask)
             true

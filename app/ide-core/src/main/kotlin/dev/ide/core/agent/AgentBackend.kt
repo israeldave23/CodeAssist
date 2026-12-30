@@ -767,6 +767,15 @@ internal class AgentBackend(private val ctx: BackendContext, builds: dev.ide.ui.
         return result.getOrElse { error("No usable answer. Check the selected provider, model and credentials.") }
     }
 
+    internal suspend fun requestEdits(identity: Any, prompt: String): String {
+        val cfg = resolveConfig()
+        check(cfg == identity) { "AI provider changed. Preview the destination again." }
+        val response = kotlinx.coroutines.withTimeoutOrNull(90_000L) {
+            complete(cfg, ReviewedEdits.SYSTEM, prompt, 4096, strictLimit = 48000)
+        } ?: error("The model timed out. No edits were made.")
+        return response.getOrElse { error("Incomplete model response. Check the provider or request a smaller edit.") }
+    }
+
     /** Test the draft profile in isolation. No saved key pool, chat, tools or project context. */
     internal suspend fun testRoute(route: SavedRouter) {
         val model = route.profile.model.trim()
@@ -779,7 +788,7 @@ internal class AgentBackend(private val ctx: BackendContext, builds: dev.ide.ui.
     }
 
     private suspend fun complete(cfg: ResolvedConfig, system: String, prompt: String, maxTokens: Int,
-                                 probe: Boolean = false): Result<String> {
+                                 probe: Boolean = false, strictLimit: Int? = null): Result<String> {
         val provider = registry.provider(cfg.clientProviderId)
             ?: return Result.failure(IllegalStateException("Unknown AI provider '${cfg.selectedId}'."))
         if (!cfg.ready) {
@@ -806,17 +815,24 @@ internal class AgentBackend(private val ctx: BackendContext, builds: dev.ide.ui.
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val text = StringBuilder()
             var failure: String? = null
+            var completeEdit = false
             runCatching {
                 client.chat(request).collect { event ->
                     when (event) {
-                        is dev.ide.agent.LlmStreamEvent.TextDelta -> text.append(event.text)
+                        is dev.ide.agent.LlmStreamEvent.Completed -> completeEdit = event.stopReason == dev.ide.agent.StopReason.END_TURN
+                        is dev.ide.agent.LlmStreamEvent.ToolCallCompleted -> if (strictLimit != null) error("Unexpected tool request")
+                        is dev.ide.agent.LlmStreamEvent.TextDelta -> {
+                            if (strictLimit != null && event.text.length > strictLimit - text.length)
+                                error("Edit response too large")
+                            text.append(event.text)
+                        }
                         is dev.ide.agent.LlmStreamEvent.Failed -> failure = event.message
                         else -> Unit
                     }
                 }
             }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it else failure = it.message ?: it.toString() }
             when {
-                text.isNotBlank() && (!probe || failure == null) -> Result.success(text.toString())
+                text.isNotBlank() && (strictLimit == null || completeEdit) && ((!probe && strictLimit == null) || failure == null) -> Result.success(text.toString())
                 else -> Result.failure(IllegalStateException(failure ?: "The model returned nothing."))
             }
         }

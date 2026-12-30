@@ -77,6 +77,16 @@ class PocketHistoryUiTest {
         } finally { view.close() }
     }
 
+    @Test fun groupedHistoryRequiresExplicitRestore() {
+        val first = entry.copy(batchId = "group")
+        val log = FixLog("set", listOf(first, entry.copy(id = "2", path = "Second.kt", batchId = "group")))
+        assertEquals(2, log.group(first).size)
+        val view = scene(false) {
+            HistoryContent(log, first, false, false, false, null, {}, {}, { fail("Unexpected restore") }, {})
+        }
+        try { snapshot(view, "group-restore") } finally { view.close() }
+    }
+
     @Test fun runningBuildDisablesClearConfirmation() {
         var commits = 0
         val view = scene(false) {

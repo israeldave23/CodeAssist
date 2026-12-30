@@ -47,12 +47,33 @@ data class FixEntry(
     val id: String, val path: String, val startLine: Int, val appliedAt: Long,
     val before: String, val after: String, val task: String? = null,
     val check: FixCheck = FixCheck.Unverified, val errors: Int? = null,
+    val batchId: String? = null,
 )
 
 data class FixLog(val revision: String, val entries: List<FixEntry>, val damaged: Boolean = false)
 const val FIX_LOG_LIMIT = 10
 
+const val REVIEW_FILES = 4
+const val REVIEW_CHARS = 24000
+const val REVIEW_GOAL = 1500
+data class SourceCatalog(val paths: List<String>, val hasGuide: Boolean, val limited: Boolean)
+data class ReviewSource(val path: String, val code: String)
+data class EditRequest(val id: String, val provider: String, val goal: String,
+                       val sources: List<ReviewSource>, val guide: String?)
+data class SourceChange(val path: String, val edit: FixProposal)
+
+/** Matches a full approval, including every file in a multi-file change. */
+fun FixLog.group(entry: FixEntry): List<FixEntry> =
+    if (entry.batchId == null) listOf(entry) else entries.filter { it.batchId == entry.batchId }
+
 interface PocketTools {
+    suspend fun sourceCatalog(): SourceCatalog
+    suspend fun prepareEdits(goal: String, paths: List<String>, includeGuide: Boolean): EditRequest
+    suspend fun proposeEdits(id: String): List<SourceChange>
+    suspend fun applyEdits(id: String, approved: Set<String>, verificationTask: String? = null): Boolean
+    fun discardEdits(id: String)
+    suspend fun restoreEdits(entries: List<FixEntry>)
+
     val supportsProfiles: Boolean
     fun profiles(): List<RouterProfile>
     fun activeProfile(): String?

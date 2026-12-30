@@ -10,6 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.ide.ui.backend.PocketTools
+import dev.ide.ui.backend.EditRequest
+import dev.ide.ui.backend.FixProposal
+import dev.ide.ui.backend.ReviewSource
+import dev.ide.ui.backend.SourceChange
 import dev.ide.ui.backend.ProjectMemory
 import dev.ide.ui.backend.RouterProfile
 import dev.ide.ui.theme.CodeAssistTheme
@@ -67,6 +71,31 @@ class PocketPanelsTest {
             androidx.compose.foundation.layout.Column {
                 HandoffReview(ProjectMemory("/p", share = true), "## Next steps\n\nRun tests",
                     {}, {}, { error("Unexpected import") })
+            }
+        }
+        assertTrue(reads.isEmpty())
+    }
+
+    @Test fun multiFileRequestIsLocalUntilConfirmation() {
+        render("request-preview", dark = false, width = 340) {
+            androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                RequestPreview(EditRequest("draft", "9Router · Local", "Show the item count", listOf(
+                    ReviewSource("app/src/main/java/Cart.kt", "val count = 1"),
+                    ReviewSource("app/src/main/res/values/strings.xml", "<resources/>")
+                ), "Use local resources"))
+            }
+        }
+        assertTrue(reads.isEmpty())
+    }
+
+    @Test fun multiFileDiffDoesNotAutoApprove() {
+        render("edit-review", dark = true, width = 340) {
+            androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                listOf("Cart.kt", "CartTest.kt").forEachIndexed { i, file ->
+                    ChangeCard(SourceChange("app/src/$file",
+                        FixProposal("$i", "Use the current count", "val total = 0", "val total = count", 14, 14)),
+                        selected = i == 0, enabled = true) { error("Unexpected approval") }
+                }
             }
         }
         assertTrue(reads.isEmpty())

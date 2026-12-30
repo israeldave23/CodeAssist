@@ -28,6 +28,7 @@ class FixHistory(private val directory: Path?) {
     private data class Record(val entry: FixEntry, val offset: Int, val oldHash: String, val newHash: String) {
         fun json() = buildJsonObject {
             put("id", entry.id)
+            entry.batchId?.let { put("batch", it) }
             put("path", entry.path)
             put("line", entry.startLine)
             put("time", entry.appliedAt)
@@ -46,7 +47,7 @@ class FixHistory(private val directory: Path?) {
         fun field(name: String) = obj.getValue(name).jsonPrimitive
         val entry = FixEntry(field("id").content, field("path").content, field("line").int, field("time").long,
             field("before").content, field("after").content, obj["task"]?.jsonPrimitive?.content,
-            FixCheck.valueOf(field("check").content), obj["errors"]?.jsonPrimitive?.int)
+            FixCheck.valueOf(field("check").content), obj["errors"]?.jsonPrimitive?.int, obj["batch"]?.jsonPrimitive?.content)
         return Record(entry, field("offset").int, field("original").content, field("updated").content)
     }
 
@@ -103,6 +104,112 @@ class FixHistory(private val directory: Path?) {
         return FixLog(journal.revision, journal.records.map { it.entry }, journal.damaged)
     }
 
+    /** Keep or evict a whole approval. Never leave half a group at the history limit. */
+    private fun retain(new: List<Record>, previous: List<Record>): List<Record> {
+        val all = new + previous
+        val result = all.take(FIX_LOG_LIMIT)
+        val split = all.getOrNull(FIX_LOG_LIMIT)?.entry?.batchId ?: return result
+        return result.filterNot { it.entry.batchId == split }
+    }
+
+    private data class Change(val path: Path, val before: String, val after: String)
+
+    /** Preflight all files, recheck each at the point of use and compensate only our own writes. */
+    private fun transfer(root: Path, changes: List<Change>, current: (Path) -> String,
+                         save: (Path, String) -> Unit, guard: () -> Unit) {
+        fun checkSource(change: Change, expected: String) {
+            check(BuildRepair.restoreTarget(root, root.relativize(change.path).toString()) == change.path &&
+                current(change.path) == expected && change.path.readText() == expected) {
+                "A file changed. Save or reload it and review the edits again."
+            }
+        }
+        changes.forEach { checkSource(it, it.before) }
+        val attempted = mutableListOf<Change>()
+        try {
+            for (change in changes) {
+                guard()
+                checkSource(change, change.before)
+                attempted.add(change)
+                save(change.path, change.after)
+                checkSource(change, change.after)
+            }
+        } catch (failure: Exception) {
+            var incomplete = false
+            for (change in attempted.asReversed()) {
+                try {
+                    val path = change.path
+                    check(BuildRepair.restoreTarget(root, root.relativize(path).toString()) == path)
+                    val disk = path.readText()
+                    val buffer = current(path)
+                    if (disk == change.before && buffer == change.before) continue
+                    // A failed save can leave the buffer updated before the disk write.
+                    check(buffer == change.after && (disk == change.after || disk == change.before))
+                    save(path, change.before)
+                    checkSource(change, change.before)
+                } catch (_: Exception) { incomplete = true }
+            }
+            if (incomplete) throw IllegalStateException("Save interrupted. Check your files and Fix history before retrying.", failure)
+            throw failure
+        }
+    }
+
+    @Synchronized
+    internal fun applyBatch(id: String, edits: List<BuildRepair.Edit>, task: String?,
+                            current: (Path) -> String, save: (Path, String) -> Unit, guard: () -> Unit) {
+        require(edits.size in 1..REVIEW_FILES && edits.distinctBy { it.snapshot.file }.size == edits.size)
+        val root = edits.first().snapshot.root
+        val journal = read(root)
+        val previous = journal.checked()
+        val time = System.currentTimeMillis()
+        val records = edits.map {
+            val snap = it.snapshot
+            require(snap.root == root)
+            val entry = FixEntry(it.proposal.id, snap.input.path, it.proposal.startLine, time,
+                it.proposal.before, it.inserted, task, batchId = id)
+            Record(entry, it.offset, digest(snap.original), digest(it.updated))
+        }
+        val changes = edits.map { Change(it.snapshot.file, it.snapshot.original, it.updated) }
+        guard()
+        write(journal.key, retain(records, previous))
+        try {
+            transfer(root, changes, current, save, guard)
+        } catch (failure: Exception) {
+            // Keep recovery data if any file could be partially saved, including a failure after a disk write.
+            if (edits.all { edit -> runCatching {
+                val snap = edit.snapshot
+                BuildRepair.restoreTarget(root, snap.input.path).readText() == snap.original
+            }.getOrDefault(false) }) write(journal.key, previous)
+            throw failure
+        }
+    }
+
+    @Synchronized
+    internal fun restoreBatch(root: Path, entries: List<FixEntry>, current: (Path) -> String,
+                              save: (Path, String) -> Unit, guard: () -> Unit) {
+        val id = requireNotNull(entries.firstOrNull()?.batchId)
+        val journal = read(root)
+        val records = journal.checked()
+        val group = records.filter { it.entry.batchId == id }
+        check(group.map { it.entry } == entries) { "History changed. Review the complete change again." }
+        val changes = group.mapNotNull { record ->
+            val entry = record.entry
+            val file = BuildRepair.restoreTarget(root, entry.path)
+            val text = file.readText()
+            check(text == current(file)) { "Save or reload ${entry.path} first." }
+            // A previous interrupted write may have left a file at its original contents.
+            if (digest(text) == record.oldHash) return@mapNotNull null
+            check(digest(text) == record.newHash && record.offset >= 0 && text.startsWith(entry.after, record.offset)) {
+                "${entry.path} changed. Restore newer edits first or review the file manually."
+            }
+            val original = text.replaceRange(record.offset, record.offset + entry.after.length, entry.before)
+            check(digest(original) == record.oldHash) { "Cannot verify the previous source." }
+            Change(file, text, original)
+        }
+        guard()
+        transfer(root, changes, current, save, guard)
+        write(journal.key, records.filterNot { it.entry.batchId == id })
+    }
+
     /** Write ahead of the source save. If storage fails the approved edit must not be applied. */
     @Synchronized
     internal fun apply(edit: BuildRepair.Edit, task: String?, save: () -> Unit) {
@@ -112,7 +219,7 @@ class FixHistory(private val directory: Path?) {
         val entry = FixEntry(edit.proposal.id, snap.input.path, edit.proposal.startLine, System.currentTimeMillis(),
             edit.proposal.before, edit.inserted, task)
         val record = Record(entry, edit.offset, digest(snap.original), digest(edit.updated))
-        write(journal.key, (listOf(record) + previous).take(FIX_LOG_LIMIT))
+        write(journal.key, retain(listOf(record), previous))
         try {
             save()
         } catch (e: Exception) {
@@ -137,10 +244,12 @@ class FixHistory(private val directory: Path?) {
             RunStatus.Failed -> if (state.stopped) FixCheck.Stopped else FixCheck.Failed
             else -> return false
         }
-        if (digest(BuildRepair.restoreTarget(root, entry.path).readText()) != record.newHash) return false
+        val group = if (entry.batchId == null) listOf(record) else records.filter { it.entry.batchId == entry.batchId }
+        if (group.any { digest(BuildRepair.restoreTarget(root, it.entry.path).readText()) != it.newHash }) return false
         val errors = if (result == FixCheck.Failed) state.diagnostics.count { it.severity == UiSeverity.Error } else null
-        val updated = record.copy(entry = entry.copy(check = result, errors = errors))
-        write(journal.key, listOf(updated) + records.drop(1))
+        write(journal.key, records.map {
+            if (it in group) it.copy(entry = it.entry.copy(check = result, errors = errors)) else it
+        })
         return true
     }
 
@@ -148,6 +257,7 @@ class FixHistory(private val directory: Path?) {
     internal fun restore(root: Path, entry: FixEntry, current: (Path) -> String, save: (Path, String) -> Unit) {
         val journal = read(root)
         val records = journal.checked()
+        require(entry.batchId == null) { "Review and restore the entire change set." }
         val record = checkNotNull(records.find { it.entry == entry }) { "History changed. Reopen the fix." }
         val file = BuildRepair.restoreTarget(root, entry.path)
         val text = file.readText()

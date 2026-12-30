@@ -36,7 +36,11 @@ class PocketIntegrationTest {
                     e.requestMethod == "POST" && e.requestURI.path == "/v1/chat/completions" -> {
                         val request = e.requestBody.bufferedReader().use { it.readText() }
                         calls.add(request)
-                        val content = JsonPrimitive(if ("ONE compiler error" in request) answer else "done")
+                        val content = JsonPrimitive(when {
+                            "coordinated source edits" in request -> """{"edits":[{"slot":1,"before":"printl(1)","after":"println(1)"},{"slot":2,"before":"val n = 0","after":"val n = 1"}]}"""
+                            "ONE compiler error" in request -> answer
+                            else -> "done"
+                        })
                         e.responseHeaders.set("Content-Type", "text/event-stream")
                         """data: {"choices":[{"index":0,"delta":{"content":$content},"finish_reason":"stop"}]}""" +
                             "\n\ndata: [DONE]\n\n"
@@ -60,6 +64,9 @@ class PocketIntegrationTest {
                 val src = project.resolve("Main.kt")
                 val original = "fun main() {\n    printl(1)\n}\n"
                 src.writeText(original)
+                val second = project.resolve("Counter.kt")
+                second.writeText("val n = 0")
+                project.resolve("AGENTS.md").writeText("example-project-guidance")
                 manager.adoptFolderInPlace(project)
                 val started = CopyOnWriteArrayList<String>()
                 val state = MutableStateFlow(BuildState(RunStatus.Failed, "app"))
@@ -124,6 +131,52 @@ class PocketIntegrationTest {
                         assertEquals(active, tools.activeProfile())
                         assertEquals(local.model, agent.config().model)
                         assertEquals(1, tools.profiles().size)
+                        val paths = listOf("Main.kt", "Counter.kt")
+                        assertTrue(tools.sourceCatalog().paths.containsAll(paths))
+                        val priorCalls = calls.size
+                        val discarded = tools.prepareEdits("Please update", paths, false)
+                        tools.discardEdits(discarded.id)
+                        assertFails { tools.proposeEdits(discarded.id) }
+                        val batch = tools.prepareEdits("Fix the typo and increment", paths, false)
+                        assertEquals(priorCalls, calls.size)
+                        agent.setModel("other/model")
+                        assertFails { tools.proposeEdits(batch.id) }
+                        assertEquals(priorCalls, calls.size)
+                        agent.setModel(local.model)
+                        val changes = tools.proposeEdits(batch.id)
+                        assertEquals(paths, changes.map { it.path })
+                        val sent = calls.drop(priorCalls).single()
+                        assertContains(sent, "local/test")
+                        assertContains(sent, "Counter.kt")
+                        assertFalse("example-project-guidance" in sent || "private-demo-task" in sent || "Reply with done" in sent)
+                        assertEquals(original, src.readText())
+                        val both = changes.map { it.edit.id }.toSet()
+                        agent.setPermissionMode(UiAgentPermissionMode.PLAN_ONLY)
+                        assertFails { tools.applyEdits(batch.id, both) }
+                        agent.setPermissionMode(UiAgentPermissionMode.ASK_EACH)
+                        assertFails { tools.applyEdits(batch.id, emptySet()) }
+                        assertFails { tools.applyEdits(batch.id, both + "forged") }
+                        assertFails { tools.applyEdits(batch.id, both, "androidRun:app:debug") }
+                        assertFalse(tools.applyEdits(batch.id, setOf(changes.first().edit.id)))
+                        assertEquals("val n = 0", second.readText())
+                        assertContains(src.readText(), "println(1)")
+                        assertFails { tools.applyEdits(batch.id, both) }
+                        tools.restoreEdits(tools.fixHistory().entries)
+                        val next = tools.prepareEdits("Fix both", paths, true)
+                        val ids = tools.proposeEdits(next.id).map { it.edit.id }.toSet()
+                        assertContains(calls.last(), "example-project-guidance")
+                        assertFalse(tools.applyEdits(next.id, ids))
+                        assertContains(src.readText(), "println(1)")
+                        assertEquals("val n = 1", second.readText())
+                        val saved = tools.fixHistory().entries
+                        assertEquals(2, saved.size)
+                        agent.setPermissionMode(UiAgentPermissionMode.PLAN_ONLY)
+                        assertFails { tools.restoreEdits(saved) }
+                        agent.setPermissionMode(UiAgentPermissionMode.ASK_EACH)
+                        tools.restoreEdits(saved)
+                        assertEquals(original, src.readText())
+                        assertEquals("val n = 0", second.readText())
+                        assertTrue(started.isEmpty())
                         val diagnostic = BuildDiagnosticUi(UiSeverity.Error, "Unresolved reference printl", file = "Main.kt", line = 2)
                         val preview = tools.prepareFix(diagnostic)
                         assertTrue("printl(1)" in preview.excerpt)

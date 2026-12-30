@@ -238,6 +238,9 @@ fun ChatDrawer(
     var showProviders by remember { mutableStateOf(false) }
     var showHistory by remember { mutableStateOf(false) }
     val pocket = (backend.agent as? dev.ide.ui.backend.PocketAgent)?.pocket
+    val editEpoch by backend.projects.projectEpoch.collectAsState()
+    var showEdits by remember(backend, editEpoch) { mutableStateOf(false) }
+    val openEdits: (() -> Unit)? = if (pocket == null) null else { { showEdits = true } }
     var showMemory by remember(backend) { mutableStateOf(false) }
     val openMemory: (() -> Unit)? = if (pocket == null) null else { { showMemory = true } }
     var showUsage by remember { mutableStateOf(false) }
@@ -340,6 +343,7 @@ fun ChatDrawer(
                         onUsage = { showUsage = true },
                         onConnections = { showConnections = true },
                         onMemory = openMemory,
+                        onEdits = openEdits,
                         onUseWithClaude = openClaude,
                     )
                 },
@@ -356,6 +360,7 @@ fun ChatDrawer(
                         onUsage = { showUsage = true },
                         onConnections = { showConnections = true },
                         onMemory = openMemory,
+                        onEdits = openEdits,
                         onUseWithClaude = openClaude,
                         onSetMode = onSetMode,
                         onNew = { backend.agent.newSession() },
@@ -465,6 +470,9 @@ fun ChatDrawer(
                 onUseOwnKey = { showProviders = true },
                 onDismiss = { showFreeSignIn = false; cfg = backend.agent.config() },
             )
+        }
+        if (showEdits && pocket != null) {
+            MultiFilePanel(pocket, backend) { showEdits = false }
         }
         if (showMemory && pocket != null) {
             ProjectMemoryPanel(pocket) { showMemory = false }
@@ -593,6 +601,7 @@ private fun ChatHeader(
     onUsage: () -> Unit,
     onConnections: () -> Unit,
     onMemory: (() -> Unit)?,
+    onEdits: (() -> Unit)?,
     onUseWithClaude: (() -> Unit)?,
     onSetMode: (UiAgentPermissionMode) -> Unit,
     onNew: () -> Unit,
@@ -627,7 +636,7 @@ private fun ChatHeader(
         headerActions?.invoke(this)
         ModeChip(cfg.mode, onSetMode)
         ChatMenu(
-            onNew = onNew, onHistory = onHistory, onManage = onManage, onUsage = onUsage, onConnections = onConnections, onMemory = onMemory,
+            onNew = onNew, onHistory = onHistory, onManage = onManage, onUsage = onUsage, onConnections = onConnections, onMemory = onMemory, onEdits = onEdits,
             onUseWithClaude = onUseWithClaude,
         )
         if (onClose != null) HideToolWindowButton(onClose)
@@ -698,6 +707,7 @@ private fun ChatMenu(
     onUsage: () -> Unit,
     onConnections: () -> Unit,
     onMemory: (() -> Unit)?,
+    onEdits: (() -> Unit)?,
     onUseWithClaude: (() -> Unit)?,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -706,6 +716,7 @@ private fun ChatMenu(
         CaDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             HeaderMenuItem(CaIcons.plus, stringResource(Res.string.chat_new)) { menuOpen = false; onNew() }
             HeaderMenuItem(CaIcons.clock, stringResource(Res.string.chat_history)) { menuOpen = false; onHistory() }
+            if (onEdits != null) HeaderMenuItem(CaIcons.layers, "Multi-file edit") { menuOpen = false; onEdits() }
             if (onMemory != null) HeaderMenuItem(CaIcons.layers, "Project memory") { menuOpen = false; onMemory() }
             HeaderMenuItem(CaIcons.key, stringResource(Res.string.chat_manage_keys)) { menuOpen = false; onManage() }
             HeaderMenuItem(CaIcons.layers, stringResource(Res.string.conn_menu)) { menuOpen = false; onConnections() }
