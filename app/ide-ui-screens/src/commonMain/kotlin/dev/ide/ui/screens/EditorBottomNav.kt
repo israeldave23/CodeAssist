@@ -137,15 +137,16 @@ private fun WorkspaceItem(item: Destination, modifier: Modifier) {
             contentDescription = item.label
             item.detail?.let { stateDescription = it }
         }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(Modifier.width(46.dp).height(26.dp).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
-            Box(Modifier.size(42.dp, 26.dp).background(
-                if (item.selected) colors.secondaryContainer else Color.Transparent, RoundedCornerShape(13.dp)),
+        // Reserve space for the unread count. Overlaying it hides the ellipsis at large font scales.
+        Row(Modifier.heightIn(min = 26.dp).widthIn(min = 42.dp).clearAndSetSemantics { }
+            .background(if (item.selected) colors.secondaryContainer else Color.Transparent, RoundedCornerShape(13.dp)),
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(if (item.badge > 0) 20.dp else 26.dp).busyRing(item.busy),
                 contentAlignment = Alignment.Center) {
-                Box(Modifier.size(26.dp).busyRing(item.busy), contentAlignment = Alignment.Center) {
-                    Icon(item.icon, null, Modifier.size(20.dp), tint = if (item.selected) colors.onSecondaryContainer else color)
-                }
+                Icon(item.icon, null, Modifier.size(20.dp), tint = if (item.selected) colors.onSecondaryContainer else color)
             }
-            if (item.badge > 0) CountBadge(item.badge, Modifier.align(Alignment.TopEnd))
+            if (item.badge > 0) CountBadge(item.badge, Modifier)
         }
         Text(item.label, Modifier.clearAndSetSemantics { }, color = color, maxLines = 1,
             overflow = TextOverflow.Ellipsis, fontSize = 11.sp, lineHeight = 14.sp,

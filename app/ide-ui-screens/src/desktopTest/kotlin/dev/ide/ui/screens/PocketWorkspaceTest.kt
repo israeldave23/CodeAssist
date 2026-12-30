@@ -33,9 +33,10 @@ class PocketWorkspaceTest {
 
     @Test fun compactButtonsRouteOnce() = exercise("compact", 1f, true, RunStatus.Idle)
     @Test fun largeTextRoutesFromBothRows() = exercise("large", 2f, true, RunStatus.Failed)
+    @Test fun doubleDigitCountLeavesMoreReachable() = exercise("large-count", 2f, true, RunStatus.Idle, badge = 14)
     @Test fun disabledPluginsLeaveNoDeadButtons() = exercise("minimal", 1f, false, RunStatus.Succeeded)
 
-    private fun exercise(name: String, scale: Float, plugins: Boolean, status: RunStatus) {
+    private fun exercise(name: String, scale: Float, plugins: Boolean, status: RunStatus, badge: Int = 3) {
         val expected = if (plugins) listOf("Files", "Search", "Source", "AI", "Build", "More")
             else listOf("Files", "Search", "Build", "More")
         val layout = workspaceLayout(320.dp, 640.dp, scale, expected.size)
@@ -46,7 +47,7 @@ class PocketWorkspaceTest {
                     BottomNav(RailDestination.Files, { taps += it.name }, layout, BuildState(status, "app"),
                         { taps += "Build" }, showSource = plugins,
                         rightTool = if (!plugins) null else RightToolNavItem(CaIcons.sparkle, "AI", false, { taps += "AI" }),
-                        moreBadge = 3)
+                        moreBadge = badge)
                 }
             }
         }
