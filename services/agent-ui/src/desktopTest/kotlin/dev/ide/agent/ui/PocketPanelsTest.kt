@@ -62,6 +62,17 @@ class PocketPanelsTest {
         assertTrue("memory" in reads)
     }
 
+    @Test
+    fun reviewDoesNotSaveOrShare() {
+        render("review", dark = true, width = 320) {
+            androidx.compose.foundation.layout.Column {
+                HandoffReview(ProjectMemory("/p", share = true), "## Next steps\n\nRun tests",
+                    {}, {}, { error("Unexpected import") })
+            }
+        }
+        assertTrue(reads.isEmpty())
+    }
+
     private fun render(name: String, dark: Boolean, width: Int, content: @Composable () -> Unit) {
         val scene = ImageComposeScene(width = width * 2, height = 1600, density = Density(2f)) {
             CodeAssistTheme(dark = dark) {

@@ -59,6 +59,7 @@ interface PocketTools {
     /** A null key keeps a stored key at its original endpoint. An empty string explicitly clears it. */
     suspend fun probe(profile: RouterProfile, key: String?): List<String>
     suspend fun testModel(profile: RouterProfile, key: String?)
+    suspend fun testTools(profile: RouterProfile, key: String?)
     suspend fun saveAndSelect(profile: RouterProfile, key: String?)
     fun selectProfile(id: String)
     suspend fun deleteProfile(id: String)

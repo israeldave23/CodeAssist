@@ -54,6 +54,14 @@ internal class PocketActions(
         host.testRoute(store().credentials(profile, key))
     }
 
+    override suspend fun testTools(profile: RouterProfile, key: String?) {
+        val route = store().credentials(profile, key)
+        val model = route.profile.model.trim()
+        require(RouterVault.validModel(model)) { "Select a model or type its exact ID." }
+        val provider = checkNotNull(gateway()) { "The gateway client is unavailable." }
+        RouterToolCheck.verify(provider.client(ProviderConfig(route.key, route.profile.url)), model)
+    }
+
     override suspend fun saveAndSelect(profile: RouterProfile, key: String?) {
         val id = withContext(Dispatchers.IO) { store().save(profile, key) }
         manager.setPreference(modelKey(id), profile.model.trim())

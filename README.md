@@ -1,11 +1,12 @@
 # DGA Pocket IDE 2
 
 This personal Android build is based on [CodeAssist](https://github.com/tyron12233/CodeAssist)
-3.58.1. The application ID is `com.dga.pocketide.preview`, so it has its own projects and settings.
+3.58.1. The application ID is `com.dga.pocketide.alpha03`, so it has its own projects and settings.
 Export projects from an existing installation before importing them here.
 
-Version 2.0.0-alpha02 adds a model test for 9Router, a Markdown handoff for project notes,
-and local Auto-Fix history with rebuild results and guarded restore.
+Version 2.0.0-alpha03 adds an optional two-turn tool calling test for 9Router and
+a private Markdown import with review for project notes. It retains the text check,
+local Auto-Fix history and guarded restore from Alpha 2.
 See [the Android quick start](docs/pocket-v2.md) for setup, usage and limitations.
 
 The Android app ships without ad networks, the consent SDK, or rewarded ads. The AI service

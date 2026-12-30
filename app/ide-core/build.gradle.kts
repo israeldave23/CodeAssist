@@ -84,6 +84,7 @@ dependencies {
     testImplementation(project(":bench-support"))
     // Bouncy Castle: the keystore-registry test creates a real keystore (KeystoreCrypto.create needs BC at runtime).
     testImplementation(libs.bouncycastle.pkix)
+    testImplementation(libs.okhttp) // Loopback transport for the 9Router tool check.
 }
 
 // Several tests boot a real IdeServices and build the full library index (android.jar, the JDK, the Android

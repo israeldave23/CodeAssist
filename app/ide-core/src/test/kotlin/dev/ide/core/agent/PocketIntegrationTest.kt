@@ -106,10 +106,20 @@ class PocketIntegrationTest {
                         assertFails { tools.testModel(draft.copy(model = ""), "demo") }
                         assertFails { tools.testModel(draft, "bad") }
                         tools.testModel(draft, "demo")
+                        // This server replies with text only. It must never pass the separate tool check.
+                        val beforeCheck = calls.size
+                        assertFails { tools.testTools(draft.copy(model = ""), "demo") }
+                        assertFails { tools.testTools(draft, "bad") }
+                        assertEquals(beforeCheck, calls.size)
+                        assertFailsWith<IllegalStateException> { tools.testTools(draft, "demo") }
+                        val toolProbe = calls.drop(beforeCheck).single()
+                        assertContains(toolProbe, "pocket_ping")
+                        assertContains(toolProbe, "local/draft")
                         val probe = calls.single { "Reply with OK." in it }
                         assertContains(probe, "local/draft")
                         for (text in listOf("private-demo-task", "Reply with done", "Main.kt", "printl(1)")) {
                             assertFalse(text in probe)
+                            assertFalse(text in toolProbe)
                         }
                         assertEquals(active, tools.activeProfile())
                         assertEquals(local.model, agent.config().model)

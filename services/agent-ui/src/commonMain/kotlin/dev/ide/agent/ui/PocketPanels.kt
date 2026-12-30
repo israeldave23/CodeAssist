@@ -110,21 +110,24 @@ internal fun RouterEditor(tools: PocketTools, initial: RouterProfile, close: () 
     var busy by remember { mutableStateOf(false) }
     var error by remember(profile.model, keepKey) { mutableStateOf<String?>(null) }
     var tested by remember(profile.url, profile.model, password, keepKey) { mutableStateOf(false) }
+    var toolsPassed by remember(profile.url, profile.model, password, keepKey) { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
+    var request by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var checkingTools by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun run(block: suspend () -> Unit) {
         if (busy) return
         busy = true
         error = null
-        scope.launch {
+        request = scope.launch {
             try { block() } catch (e: CancellationException) { throw e }
             catch (e: Exception) { error = if (e is IllegalArgumentException || e is IllegalStateException) e.message else "Could not contact this server." }
             finally { busy = false }
         }
     }
     val key = if (keepKey && password.isEmpty()) null else password
-    PocketPanel("9Router", { if (!busy) close() }) {
+    PocketPanel("9Router", { if (!busy || testing || checkingTools) close() }) {
         OutlinedTextField(profile.name, { profile = profile.copy(name = it.take(48)) }, Modifier.fillMaxWidth(),
             enabled = !busy, label = { Text("Profile name") }, placeholder = { Text("Termux") }, singleLine = true)
         OutlinedTextField(profile.url, { profile = profile.copy(url = it); models = emptyList(); error = null },
@@ -145,7 +148,7 @@ internal fun RouterEditor(tools: PocketTools, initial: RouterProfile, close: () 
             onClick = { run { models = emptyList(); models = tools.probe(profile, key); filter = "" } }) {
             Text("Test connection")
         }
-        if (busy && !testing) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (busy && !testing && !checkingTools) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (models.isNotEmpty()) {
             Text("Connected · ${models.size} models", color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge)
@@ -179,6 +182,24 @@ internal fun RouterEditor(tools: PocketTools, initial: RouterProfile, close: () 
             }) { Text(if (testing) "Waiting for model…" else "Test model") }
         if (tested) Text("Model replied successfully", color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.labelLarge)
+        PocketHint("Test tool calling uses two sample turns. No IDE action runs or project data is sent. Charges may apply.")
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy && profile.model.isNotBlank(),
+            onClick = {
+                run {
+                    toolsPassed = false
+                    checkingTools = true
+                    try {
+                        tools.testTools(profile, key)
+                        toolsPassed = true
+                    } finally { checkingTools = false }
+                }
+            }) { Text(if (checkingTools) "Checking tool calling…" else "Test tool calling") }
+        if (testing || checkingTools) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            TextButton({ request?.cancel() }, modifier = Modifier.fillMaxWidth()) { Text("Cancel test") }
+        }
+        if (toolsPassed) Text("Tool call and result verified", color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelLarge)
         error?.let { PocketHint(it, true) }
         Button(onClick = { run { tools.saveAndSelect(profile, key); changed() } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
             Text("Save and use")
@@ -206,8 +227,22 @@ internal fun ProjectMemoryPanel(tools: PocketTools, close: () -> Unit) {
         var note by remember { mutableStateOf(original) }
         var error by remember { mutableStateOf<String?>(null) }
         var clearing by remember { mutableStateOf(false) }
+        var importText by remember { mutableStateOf<String?>(null) }
+        val paste = importText
+        if (paste != null) {
+            HandoffReview(note, paste, update = { importText = it }, cancel = { importText = null }) { draft ->
+                note = draft
+                importText = null
+                error = null
+                clearing = false
+            }
+            return@PocketPanel
+        }
         Text(original.root.substringAfterLast('/'), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         PocketHint("Saved locally for this project across chat sessions. Leave credentials out of your notes.")
+        OutlinedButton(onClick = { importText = "" }, modifier = Modifier.fillMaxWidth()) {
+            Text("Import handoff")
+        }
         NoteField("Architecture", note.architecture) { note = note.copy(architecture = it) }
         NoteField("Coding conventions", note.conventions) { note = note.copy(conventions = it) }
         NoteField("Completed work", note.completed) { note = note.copy(completed = it) }
@@ -251,4 +286,30 @@ private fun NoteField(title: String, text: String, update: (String) -> Unit) {
         label = { Text(title) }, supportingText = if (text.length > MEMORY_LIMIT - 200) {
             { Text("${text.length} / $MEMORY_LIMIT") }
         } else null)
+}
+
+@Composable
+internal fun HandoffReview(note: ProjectMemory, paste: String, update: (String) -> Unit,
+                           cancel: () -> Unit, useDraft: (ProjectMemory) -> Unit) {
+    Text("Import handoff", style = MaterialTheme.typography.titleMedium)
+    PocketHint("Paste Markdown from Copy handoff. Included sections replace your draft. Other sections stay as they are.")
+    OutlinedTextField(paste, update, Modifier.fillMaxWidth(), minLines = 3, maxLines = 6,
+        label = { Text("Handoff Markdown") }, placeholder = { Text("## Next steps") })
+    val parsed = remember(note, paste) { runCatching { note.withHandoff(paste) } }
+    val draft = parsed.getOrNull()
+    if (draft == null) {
+        if (paste.isNotBlank()) PocketHint(parsed.exceptionOrNull()?.message ?: "Check the handoff format.", true)
+    } else {
+        Text("Review notes for ${note.root.substringAfterLast('/')}", style = MaterialTheme.typography.titleSmall)
+        listOf("Architecture" to draft.architecture, "Coding conventions" to draft.conventions,
+            "Completed work" to draft.completed, "Next steps" to draft.next).forEach { (title, value) ->
+            if (value.isNotBlank()) {
+                Text(title, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                Text(value, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        PocketHint("Sharing will be off. Tap Save memory on the next screen to keep these notes.")
+        Button({ useDraft(draft) }, modifier = Modifier.fillMaxWidth()) { Text("Use draft") }
+    }
+    TextButton(cancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel import") }
 }
