@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 class AndroidDemoTest {
 
     @Test
-    fun demoIsAnAndroidAppWithVisibleManifestAndResources() = withTempDir("ide-android-demo") { dir ->
+    fun demoIsAnAndroidAppWithVisibleManifestAndResources(): Unit = withTempDir("ide-android-demo") { dir ->
         IdeServices.bootstrapDemo(dir).use { ide ->
             assertEquals(setOf("app", "feature", "core"), ide.modules().map { it.name }.toSet())
             assertEquals("android-app", ide.modules().first { it.name == "app" }.type.id)
@@ -39,11 +39,10 @@ class AndroidDemoTest {
             assertTrue(manifest.filePath != null, "manifest node must be openable")
             assertTrue("com.example.app" in backend.files.readFile(manifest.filePath!!), "manifest content should be readable/editable")
         }
-        dir.toFile().deleteRecursively()
     }
 
     @Test
-    fun runPickerOffersAndroidAssembleVariants() = withTempDir("ide-android-run") { dir ->
+    fun runPickerOffersAndroidAssembleVariants(): Unit = withTempDir("ide-android-run") { dir ->
         IdeServices.bootstrapDemo(dir).use { ide ->
             val ids = IdeServicesBackend(ide).build.runTasks().map { it.id }.toSet()
             assertTrue("assemble:app:debug" in ids, "Run picker should offer assemble debug: $ids")
@@ -51,7 +50,6 @@ class AndroidDemoTest {
             // reindex is a fire-and-forget background action; it must at least not throw.
             ide.reindex()
         }
-        dir.toFile().deleteRecursively()
     }
 
     /**
@@ -62,7 +60,7 @@ class AndroidDemoTest {
      * (source → res → manifest) resolves it.
      */
     @Test
-    fun resourceFileResolvesToItsModuleForBuildActions() = withTempDir("ide-android-resmod") { dir ->
+    fun resourceFileResolvesToItsModuleForBuildActions(): Unit = withTempDir("ide-android-resmod") { dir ->
         IdeServices.bootstrapDemo(dir).use { ide ->
             val backend = IdeServicesBackend(ide)
             fun flatten(n: TreeNode): List<TreeNode> = listOf(n) + n.children.flatMap { flatten(it) }
@@ -78,13 +76,12 @@ class AndroidDemoTest {
             assertNotNull(module, "moduleForEditableFile must resolve a res file to its module")
             assertEquals(module.name, backend.files.moduleNameForFile(resFile), "moduleNameForFile must agree")
         }
-        dir.toFile().deleteRecursively()
     }
 
     /** The Run picker surfaces tasks from EVERY module, not just the app: an android-lib packages an .aar,
      *  and a plain-Java library (no main) still offers a build task. Enumeration is SDK-independent. */
     @Test
-    fun runPickerOffersLibraryBuildAndAarTasks() = withTempDir("ide-android-run-lib") { dir ->
+    fun runPickerOffersLibraryBuildAndAarTasks(): Unit = withTempDir("ide-android-run-lib") { dir ->
         IdeServices.bootstrapDemo(dir).use { ide ->
             val ids = IdeServicesBackend(ide).build.runTasks().map { it.id }.toSet()
             // The android-lib ("feature") packages an .aar per variant — visible from Run.
@@ -93,6 +90,5 @@ class AndroidDemoTest {
             // The plain-Java library ("core") builds even though it has no main().
             assertTrue("build:core" in ids, "Run picker should offer building the java-lib: $ids")
         }
-        dir.toFile().deleteRecursively()
     }
 }
