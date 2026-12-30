@@ -25,14 +25,25 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools platforms;android-36 platforms;android-36.1 build-tools;36.0.0"
+      - name: Create disposable test signing identity
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/pocket.jks" -alias pocket -dname "CN=Pocket CI" -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 3650
+          keytool -exportcert -keystore "$RUNNER_TEMP/pocket.jks" -alias pocket -storepass android -file "$RUNNER_TEMP/runner.der"
+          echo "RELEASE_STORE_FILE=$RUNNER_TEMP/pocket.jks" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_ALIAS=pocket" >> "$GITHUB_ENV"
+          echo "RELEASE_STORE_PASSWORD=android" >> "$GITHUB_ENV"
+          echo "RELEASE_KEY_PASSWORD=android" >> "$GITHUB_ENV"
       - name: Build profile APK
         run: ./gradlew :ide-android:assembleProfile -Pcodeassist.r8=false --max-workers=3
       - name: Verify APK against runner key
         run: |
           export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
-          cert=$(keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android | sha256sum | cut -d' ' -f1)
+          apksigner verify --print-certs app/ide-android/build/outputs/apk/profile/*.apk
+          cert=$(sha256sum "$RUNNER_TEMP/runner.der" | cut -d' ' -f1)
+          echo "Expected $cert"
           python3 tools/verify_pocket.py app/ide-android/build/outputs/apk/profile/*.apk --certificate "$cert"
       - uses: actions/upload-artifact@v4
+        id: apk
         with:
           name: Pocket-test-apk
           path: app/ide-android/build/outputs/apk/profile/*.apk
@@ -40,3 +51,16 @@ jobs:
       - name: Core, Android compiler and interface tests
         run: |
           ./gradlew --continue --max-workers=3 :ide-core:test --tests 'dev.ide.core.agent.Pocket*' --tests 'dev.ide.core.PocketRunTest' --tests 'dev.ide.core.Android*BuildTest' --tests 'dev.ide.core.AndroidPureKotlinActivityTest' :agent-ui:desktopTest --tests '*PocketPanelsTest' :ide-ui-components:desktopTest --tests '*PocketHistoryUiTest'
+
+      - name: Enable emulator acceleration
+        if: always() && !cancelled() && steps.apk.outcome == 'success'
+        run: sudo chmod 666 /dev/kvm
+      - name: Verify Java project on Android
+        if: always() && !cancelled() && steps.apk.outcome == 'success'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          ram-size: 3072M
+          disk-size: 4096M
+          script: ./gradlew :ide-android-e2e:connectedProfileAndroidTest -Pcodeassist.r8=false --max-workers=2 '-Pandroid.testInstrumentationRunnerArguments.class=dev.ide.android.e2e.AndroidBuildTest#javaAndroidAppBuildsInstallsAndBundles'
