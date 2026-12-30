@@ -1,14 +1,13 @@
-# DGA Pocket IDE 2.0.0-alpha06 for Android
+# DGA Pocket IDE 2.0.0-alpha07 for Android
 
-Alpha 6 uses Android 8.0 or later, version code 158 and package
-`com.dga.pocketide.testing`. It is based on CodeAssist 3.58.1.
+Alpha 7 uses Android 8.0 or later, version code 159 and package
+`com.dga.pocketide.alpha07`. It is based on CodeAssist 3.58.1.
 
 ## Before installing
 
-Export projects and verify the copies first. This version shares the Alpha 5 package ID.
-A different test certificate prevents an in-place update. If Android reports a conflict,
-keep your existing installation and use a separate test device or rebuild with your original key.
-Provider credentials and private history do not move with an exported project.
+Install the new test APK alongside Alpha 6. Each version has separate app storage and
+provider settings. Leave the previous installation intact until you have exported and tested
+a copy of each project. The test certificate in the linked build belongs to that run alone.
 
 ## Run a Java project
 
@@ -21,16 +20,50 @@ Provider credentials and private history do not move with an exported project.
    The installer wait ends after ten minutes. Check the installed app before retrying.
    External installers confirm handoff only. Launching a screen is a separate operation.
 
-## Move your work from Alpha 3
+## Move your work from an earlier alpha
 
 1. Leave the old app installed. Save your edits and export a copy of each project.
-2. Import a copy into Alpha 6. Check the files and build it before relying on the copy.
-3. Use **Copy handoff** in Alpha 3 and follow the import steps below for each project's notes.
+2. Import a copy into Alpha 7. Check the files and build it before relying on the copy.
+3. Use **Copy handoff** in the old version and follow the import steps below for each project's notes.
 4. Recreate provider profiles separately. Saved keys and Auto-Fix history stay in the old app.
 
 The new controls are in English. Leave the AI plugin enabled to use them.
 
-## What changed in Alpha 6
+## Review a multi-file edit
+
+For example, open a small app with a cart and a corresponding unit test. Select both and
+ask the model to change the default quantity from one to zero and update the test.
+
+1. Save your files. In the **project editor**, open **AI → More (⋯) → Multi-file edit**.
+   The AI tab on the home screen is a different tool. Choose your model in the chat header.
+2. Enter a specific task and select one to four saved Kotlin, Java or XML files. Filter by
+   folder or filename to narrow the list. Include the root `AGENTS.md` only when its contents
+   are appropriate to share. It is optional and read-only.
+3. Tap **Preview request** and expand each file to check the text. Check the destination
+   and model. Remove passwords, keys and confidential information yourself. The automatic
+   checks only recognize some patterns.
+4. **Send to model** sends the task, selected relative paths and contents and any guidance
+   you enabled. The request omits prior messages and project memory, even when sharing is on.
+   It uses your chosen provider or gateway, including 9Router, without dispatching tools.
+   Provider fees and normal key failover can apply. Closing the dialog cannot recall data
+   that has already been transmitted.
+5. Review each **Before** and **After** block. Select **Apply this change** only for edits
+   you want. Check that the remaining edits still make sense together. **Plan only** allows
+   review without saving. **Auto accept** still requires approval in this dialog.
+6. Use **Apply selected** or choose a non-installing build under **After approval** and tap
+   **Apply and build**. The IDE requests that build once. It does not repeat model calls
+   after a failed build. You can investigate a specific error with **AI Auto-Fix**.
+7. Open **Build → Fix history** to compare or restore the approved set together, even
+   after reopening the project. The journal keeps up to ten file records and retires
+   whole groups together. A four-file edit takes four slots.
+
+The combined source limit is 24,000 characters. The task limit is 1,500 characters and
+the optional guidance limit is 4,000. The model can propose one contiguous replacement
+per selected file. A missing or non-unique match, duplicate slot, unknown file, provider
+switch or stale editor buffer blocks the change. Refresh the review after correcting it.
+The catalog skips hidden paths, symlinks and common build and vendor folders.
+
+## Previous changes in Alpha 6
 
 - Run Debug shows progress while copying the APK to the built-in installer. At 100% the
   transfer is complete. Wait for Android to confirm installation before judging the result.
@@ -147,7 +180,7 @@ The Android preview saves up to 10 approved changes per project, newest first. T
 choose an entry, and compare **Applied** with **Restore**. Tap **Restore previous code** to undo
 that change and remove its record. You can do this offline after closing and reopening the project.
 Rebuild manually after a restore. If multiple fixes touched one file, restore its newest fix first.
-Other files can be restored independently.
+Single-file fixes in unrelated files can be restored independently. Grouped edits must be restored together.
 
 Both the editor buffer and the on-disk file must match the approved result. Restore refuses
 changed files, links, generated folders and a different project. **Plan only** also blocks
@@ -164,7 +197,7 @@ in memory for the session.
 
 ## Build and check from source
 
-Use the current `dga/pocket-v2-alpha02` branch. It includes the preceding phases.
+Use the current `dga/pocket-v2` branch. It includes the preceding phases.
 
 Use the SDK and JDK setup in the root README. Put Android Build Tools on PATH.
 Keep the keystore used to sign your own builds outside Git. To install updates over an
@@ -179,15 +212,15 @@ existing build, its package, signing identity and version code must be compatibl
 python3 tools/verify_ad_free.py app/ide-android/build/outputs/apk/profile/*.apk
 ```
 
-The commands below use the certificate for the Alpha 6 APK from CI run 52762975829.
+The commands below use the certificate for the Alpha 7 APK listed in PROJECT_STATUS.md.
 For your own build, replace the fingerprint with the SHA-256 digest from your trusted signing key.
 With `--device`, put Android Platform Tools on PATH and choose a dedicated, booted test device.
 The check reinstalls with `adb install -r` and stops the current app process, so save any open
 work first. It never uninstalls an existing package.
 
 ```sh
-python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha06.apk --certificate a1ef6c9a5752c954764ec83f50d11aed2f57ee39d1de9c29a9c3a63237f8692f
-python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha06.apk --certificate a1ef6c9a5752c954764ec83f50d11aed2f57ee39d1de9c29a9c3a63237f8692f --device emulator-5554
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha07.apk --certificate 9025242a99477d11709358f96498459312f96107bba1cfb35e26ab5aaffa3904
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha07.apk --certificate 9025242a99477d11709358f96498459312f96107bba1cfb35e26ab5aaffa3904 --device emulator-5554
 ```
 
 To check a sample on a disposable emulator, set `POCKET_SAMPLE_APK` to a new absolute file
@@ -209,5 +242,5 @@ on the host with an installed SDK. The phone uses its own bundled tools.
 A passing startup check verifies that the process stayed alive and the IDE was in the
 foreground. Check onboarding, project creation, typing, building, installing and reopening
 on a phone as well. The integration test uses a loopback server, synthetic credentials,
-a temporary Kotlin file and a simulated build result. Live 9Router access and the
-on-device build pipeline need separate verification.
+two temporary Kotlin files and a simulated build result. For emulator results see
+[phase status](../PROJECT_STATUS.md). A live provider requires its own check.

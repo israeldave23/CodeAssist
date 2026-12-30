@@ -1,38 +1,57 @@
-# Pocket IDE Alpha 06
+# Pocket IDE Alpha 07
 
-Version 2.0.0-alpha06, code 158, Android 8.0+, package `com.dga.pocketide.testing`.
-The profile APK was built without R8 from commit `3604af3d11e91ef64276a646666a4adbaad6d7b7`.
-[Verification run](https://github.com/israeldave23/CodeAssist/actions/runs/52762975829)
-and [APK artifact](https://github.com/israeldave23/CodeAssist/actions/runs/52762975829/artifacts/18248165130).
+Android 8.0+ · 2.0.0-alpha07 (159) · `com.dga.pocketide.alpha07`
 
-| Check | Evidence |
+Open **AI → More → Multi-file edit** inside a project. Preview the files going to your
+selected provider and approve each proposed change. The IDE can run one build after
+saving. **Build → Fix history** restores the approved files together.
+
+**Keep Alpha 06 installed** until you have exported and checked copies of your projects.
+The new package uses separate storage and a new test signing key. Provider settings
+and private history stay with the original installation.
+
+## Build and tests
+
+On 30 December 2026, GitHub Actions built the APK and passed all 74 selected tests
+with no failures or skips. Only documentation and the verifier’s default signing
+fingerprint changed after the build.
+
+- [Source](https://github.com/israeldave23/CodeAssist/commit/112cffd26e8c7af405a4c02ea5208c5b263503f1) on `dga/pocket-v2`
+- [Android verification](https://github.com/israeldave23/CodeAssist/actions/runs/52782160588)
+- Profile build without R8 using JDK 25 and Android Build Tools 36.0.0
+- [APK artifact](https://github.com/israeldave23/CodeAssist/actions/runs/52782160588/artifacts/18254539182) · 275,561,065 bytes after extraction
+- [Test reports and UI previews](https://github.com/israeldave23/CodeAssist/actions/runs/52782160588/artifacts/18255216867) · GitHub retains the reports for seven days
+- [Android 11 emulator report](https://github.com/israeldave23/CodeAssist/actions/runs/52782160588/artifacts/18254429337)
+
+The local checks reuse test cases and are excluded from the workflow count.
+
+| Check | Result |
 | --- | --- |
-| Transfer, cancellation, session and dependency diagnostics | 13 local JVM tests passed |
-| Profile assembly | GitHub Actions passed |
-| Core, Pocket agent, UI and Android compiler regression tasks | GitHub Actions passed |
-| APK inspection | Passed on runner and after download. Signature, alignment, archive integrity, advertising checks, 20 DEX files and four ABIs verified. |
-| Android 11 install and startup | Verified the downloaded APK on a clean emulator. The launcher resumed and the Projects screen appeared. |
-| Live 9Router | No authorized live test endpoint supplied. Loopback coverage only. |
+| Pocket run, history, multi-file edits, provider integration and handoff | 58 passed |
+| Android Kotlin and Java compilation and packaging | 5 passed |
+| Compose panels and history UI | 9 passed. Reviewed 10 UI previews. |
+| Android 11 emulator | 2 passed. Created a Java project, built and installed its debug APK and built a debug bundle. Opened the offline Multi-file edit picker in a Kotlin project. |
+| APK inspection | Passed on the runner and after download. Signature, alignment, archive integrity, advertising markers, 20 DEX files, IDE components and four native architectures checked. |
+| Local edit and history checks | 19 repository tests and two additional local tests passed in isolation. Included 128 mixed-text apply and restore cases and interruption at each of four restore writes. |
 
-The first CI verification rejected the signing identity. The second run created an explicit
-test key and checked its certificate before upload. The local Gradle build encountered
-connection resets fetching IntelliJ artifacts. Use the linked CI build for this phase.
+**APK SHA-256** `c3dfdd2b4859a528836dbda17f020a865dfdc7746d126ca6075ec2e7415076a0`
 
-- APK SHA-256 `7fa4d3cbffcf1d289fffa0c40c32bb70e754358ac885fcd12bb15ce628f38992`
-- Certificate SHA-256 `a1ef6c9a5752c954764ec83f50d11aed2f57ee39d1de9c29a9c3a63237f8692f`
+**Certificate SHA-256** `9025242a99477d11709358f96498459312f96107bba1cfb35e26ab5aaffa3904`
 
-See [known issues](KNOWN_ISSUES.md) before installing and [test plan](TESTING.md) for device checks.
+The download matched the artifact digest supplied by GitHub. The default certificate in
+`tools/verify_pocket.py` matches this APK. A new workflow run generates a different key.
+Use the specific APK above to reproduce the installation.
 
-## Android test history
+## Limits
 
-The first Java test tried to prepopulate preferences before project creation. A diagnostic
-run confirmed that Android 11 denied the test shell access to the external app folder even
-after the IDE reached Projects. The revised AndroidBuildTest uses the welcome screen
-and UI controls without reading or writing the IDE preference file.
-[Android 11 device run](https://github.com/israeldave23/CodeAssist/actions/runs/52769387286)
-uses the exact uploaded APK, checked against its SHA-256 before installation.
+The provider test uses a local simulation. Live 9Router authentication and model responses
+were not tested. Physical devices, low-memory behavior and in-place upgrades need separate
+checks. The Java install test does not assert the contents of the launched app’s first frame.
 
-**Passed** on Android 11. The UI test created a Java app, ran the debug build,
-verified package installation, returned to the project and built its debug AAB.
-It did not assert the content of the first rendered frame. Only test and documentation
-files changed after the APK was built.
+See the [walkthrough](docs/pocket-v2.md#review-a-multi-file-edit), [test plan](TESTING.md)
+and [known issues](KNOWN_ISSUES.md). Alpha 08 focuses on mobile navigation and layout.
+
+## Earlier verification
+
+[Alpha 06 status and troubleshooting](https://github.com/israeldave23/CodeAssist/blob/1dfeb63b46038343d3c2b85d027aaf158df749cc/PROJECT_STATUS.md)
+covers the installer changes and the Android 11 Java build, install and bundle test.

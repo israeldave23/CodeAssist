@@ -1,8 +1,17 @@
 # DGA Pocket IDE roadmap
 
-1. Alpha 06 focuses on Run reliability, cancellation and dependency diagnostics.
-   Track the remaining validation in PROJECT_STATUS.md before advancing.
-2. Alpha 07 targets reviewed multi-file AI edits and provider integration.
-3. Alpha 08–10 target mobile layout, editor navigation and Git workflows.
-4. Beta phases target terminal, debugging, framework feasibility and offline performance.
-5. Release candidates require repeatable signing, device regression and upgrade tests.
+See [project status](PROJECT_STATUS.md) for the tested build and remaining checks.
+
+| Phase | Focus |
+| --- | --- |
+| Alpha 06 | Run reliability, cancellation and dependency diagnostics |
+| Alpha 07 | Reviewed multi-file changes with the selected model, optional guidance and group recovery |
+| Alpha 08 | Mobile workspace layout, navigation, readable code comparisons and accessibility |
+| Alpha 09 | Editor navigation and refactoring |
+| Alpha 10 | Git and GitHub workflows |
+| Beta | Terminal, debugging, framework feasibility and offline performance |
+| Release candidates | Persistent signing, physical device coverage and upgrade tests |
+
+Follow-up AI work includes live checks with approved model endpoints, larger projects
+and editing multiple independent spans in one file. Keep permission prompts and recovery
+coverage intact as the scope grows.

@@ -1,12 +1,19 @@
-# Alpha 06 limitations
+# Alpha 07 limitations
 
-- This test build has a different certificate from Alpha 05. Use a separate test device.
-  Export and verify all projects before removing any installation. Uninstalling clears
-  app-private projects, profiles and history. The disposable CI key is unsuitable for
-  future in-place upgrades. Configure a persistent private key before a stable release.
-- Host compiler tests do not cover every phone. Physical device memory pressure, cancelling
-  large APKs on a phone and restoring unsaved editor buffers after process death still need testing.
-- External installers only report handoff. A successful Android installation alone cannot
-  confirm that the sample app rendered its first screen.
-- The agent integration tests use synthetic credentials and loopback responses. A live
-  9Router model and tool check remains outstanding.
+- This preview uses a separate package and a disposable test certificate. Import a
+  project copy and configure provider profiles in the new installation. Private history
+  and keys stay in the original app. A future in-place update requires signing continuity.
+- The provider tests use local simulated responses. Live provider authentication,
+  provider billing, private gateways and model-specific answer quality need separate checks.
+- Multi-file review operates on up to four existing text sources and 24,000 combined
+  characters. It has one contiguous change per file. It cannot create, move or delete
+  files. Search stops at 3,000 results, 12,000 visited entries or 32 levels of nesting.
+- Every selected source is sent in full after confirmation. The credential detector is
+  heuristic. Inspect the text and any optional guidance before sharing.
+- File saves are separate writes. An OS shutdown, full disk or concurrent edit can
+  interrupt recovery. Check the files and Fix history before retrying. Back up important
+  work first. Changes on disk or in the editor can block group restore.
+- Approval of only part of a related change can break the build. Check the diff and build
+  the affected modules. A successful compile alone does not verify the behavior.
+- Physical device memory pressure, cancellation under storage pressure, first-frame
+  contents of generated apps and recovery of unsaved buffers still need testing.

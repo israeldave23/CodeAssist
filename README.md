@@ -1,13 +1,18 @@
 # DGA Pocket IDE 2
 
 This personal Android build is based on [CodeAssist](https://github.com/tyron12233/CodeAssist)
-3.58.1. **DGA Pocket IDE Alpha 6** (2.0.0-alpha06, code 158) uses
-`com.dga.pocketide.testing`. Export projects before switching builds. Each fresh CI runner
-uses its own debug certificate, so Android may refuse to update a previous installation.
+3.58.1. **DGA Pocket IDE Alpha 7** (2.0.0-alpha07, code 159) uses
+`com.dga.pocketide.alpha07`. It can be installed alongside Alpha 6. Keep your existing
+installation while you export and verify copies of your projects.
 
-Run Debug now shows APK transfer progress and checks for cancellation before requesting
-installation. Long dependency failures show a count and up to 12 examples.
-See [phase status](PROJECT_STATUS.md) and [test instructions](TESTING.md).
+Open the project editor, choose **AI → More → Multi-file edit**, and select up to four
+Kotlin, Java or XML files. Preview the request, check the proposed changes individually,
+then save the ones you approve. A single optional build can check your edits. Restore the
+set later from **Build → Fix history**.
+
+Read the [edit walkthrough](docs/pocket-v2.md#review-a-multi-file-edit),
+[phase status](PROJECT_STATUS.md), [known limitations](KNOWN_ISSUES.md)
+and [test instructions](TESTING.md). The development branch is `dga/pocket-v2`.
 
 The IDE checks for stale or unreadable 9Router profiles before saving
 and rejects oversized tool test replies. It retains the text and tool checks, private

@@ -1,4 +1,4 @@
-# Alpha 06 verification
+# Alpha 07 verification
 
 Use a clean checkout and an Android SDK with platforms 36 and 36.1 and Build Tools
 36.0.0. See [the build guide](docs/pocket-v2.md#build-and-check-from-source) for the
@@ -11,13 +11,14 @@ tests. A downloadable artifact alone does not establish that the test job passed
 
 1. Use the verifier with the expected signing fingerprint and device serial. It checks
    process stability and the foreground activity. Use a disposable emulator for UI tests.
-2. Run the following test on that emulator. It creates a Java Android project, approves
-   the installer prompt, returns to the IDE and builds a debug bundle.
+2. Run the following tests on that emulator. The Java test creates a project, approves
+   installation, returns to the IDE and builds a debug bundle. The picker test opens
+   an editor project, navigates through AI chat and checks the local file selection screen.
 
-```sh
-./gradlew :ide-android-e2e:connectedProfileAndroidTest -Pcodeassist.r8=false \
-  '-Pandroid.testInstrumentationRunnerArguments.class=dev.ide.android.e2e.AndroidBuildTest#javaAndroidAppBuildsInstallsAndBundles'
-```
+   ```sh
+   ./gradlew :ide-android-e2e:connectedProfileAndroidTest -Pcodeassist.r8=false \
+     '-Pandroid.testInstrumentationRunnerArguments.class=dev.ide.android.e2e.AndroidBuildTest#javaAndroidAppBuildsInstallsAndBundles,dev.ide.android.e2e.PocketReviewTest'
+   ```
 
 3. Manually confirm that the sample activity is visible. Edit its label, save, stop the
    IDE, reopen the project and verify that the next Run shows the new label.
@@ -27,3 +28,35 @@ tests. A downloadable artifact alone does not establish that the test job passed
    entries check the remaining count. Repeat on a low-memory device.
 6. For live 9Router testing, use an approved test endpoint and profile. Check both the
    model and tool responses. Never record credentials or private prompts in reports.
+
+## Multi-file review
+
+```sh
+./gradlew :ide-core:test --tests 'dev.ide.core.agent.Pocket*' \
+  :agent-ui:desktopTest --tests '*PocketPanelsTest' \
+  :ide-ui-components:desktopTest --tests '*PocketHistoryUiTest'
+```
+
+The CI run saves the test result XML and Compose previews in `Pocket-reports`.
+`Pocket-device-tests` contains emulator results. Use an empty local directory for
+`SNAPSHOT_DIR` to capture the UI previews when running the desktop tests locally.
+
+| Suite | Coverage |
+| --- | --- |
+| PocketEditsTest | Source boundaries, duplicate or invalid slots, guidance changes, stale buffers, partial writes, group recovery and retention |
+| PocketHistoryTest | Backwards-compatible single fixes, damaged history, build outcomes and offline restore |
+| PocketIntegrationTest | Real IDE services and a loopback model endpoint, provider changes, consent, Plan only, selective apply and undo |
+| PocketPanelsTest and PocketHistoryUiTest | Narrow-screen previews, history interactions and grouped restore UI |
+| PocketReviewTest | Android project to chat menu and local file picker without credentials |
+
+### Manual checks with an approved provider
+
+1. Use a disposable copy of a project with a Kotlin class and a matching test. Save both.
+2. Request a change to both files. Check the destination and preview each file.
+   Cancel before sending and verify no provider request is logged.
+3. Repeat with explicit approval. Inspect the proposed changes and approve just one.
+   Verify the other file on disk, then undo from Fix history.
+4. Request both changes again and select a debug build after approval. Check Build
+   for the result. Reopen the project, disconnect the network and restore both together.
+5. Repeat after changing one source outside the IDE. Confirm the stale preview is
+   rejected and a newer change is never overwritten. Test with Plan only as well.

@@ -1,11 +1,19 @@
 # DGA Pocket IDE maintenance
 
-Start with PROJECT_STATUS.md, KNOWN_ISSUES.md and the active Git branch. Preserve project
-data, the ad-free configuration and system install confirmation. Keep credentials, signing
-keys, local SDK configuration and generated APKs out of Git.
+Use `dga/pocket-v2` for development. Read PROJECT_STATUS.md and KNOWN_ISSUES.md
+and check the active Git branch. Preserve project data, the ad-free configuration
+and system install confirmation. Keep credentials, signing keys, local SDK configuration
+and generated APKs out of Git.
 
 For every phase, update PROJECT_STATUS.md, CHANGELOG.md, ROADMAP.md and KNOWN_ISSUES.md.
 Review ARCHITECTURE.md, TESTING.md, README.md and docs/pocket-v2.md for changes.
 Keep the version code, version name, Android label and startup error label synchronized.
 Run applicable checks in TESTING.md. Record failures and untested paths separately from
 passes. Verify the remote commit and workflow outcome before reporting release status.
+
+For a new phase, check the latest commit on GitHub and the existing verification run
+before starting another build. Use the tested APK and certificate from that run in all
+links. Keep the verification results for provider simulation, live access and device
+behavior separate. Change the test package only when signing continuity requires it.
+When changing the application ID, also update the emulator harness, its manifest queries
+and the APK verifier. Only the user may decide to remove an older install.

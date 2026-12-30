@@ -1,5 +1,15 @@
 # Pocket IDE changes
 
+## 2.0.0-alpha07 (159)
+
+- Added **AI → More → Multi-file edit** with local source search, optional project
+  guidance and a preview before sharing.
+- Added per-file approval, one optional verification build and grouped restore in Fix history.
+- Added project, provider, editor and disk checks and guarded rollback on a failed save.
+- Added loopback provider integration coverage, narrow-screen previews and Android picker
+  coverage. CI now saves test reports with the APK.
+- Changed the preview package to `com.dga.pocketide.alpha07` so Alpha 6 can stay installed.
+
 ## 2.0.0-alpha06 (158)
 
 - Added progress and cancellation during system installer staging. Reject empty files
