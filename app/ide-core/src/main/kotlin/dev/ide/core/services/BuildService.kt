@@ -1860,12 +1860,11 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
         runCatching { ctx.store.workspace.serviceOrNull(dev.ide.core.PLUGIN_SANDBOX) }.getOrNull()
 
     private fun unresolvedBlocker(module: Module): String? {
-        val bad = ctx.moduleBuildClosure(module)
-            .flatMap { m -> ctx.dependencies.declaredUnresolved(m).map { m.name to it } }
-        if (bad.isEmpty()) return null
-        val lines = bad.joinToString("\n") { (mod, coord) -> "  • $coord  ($mod)" }
-        val n = bad.size
-        return "Can't build: $n declared ${if (n == 1) "dependency is" else "dependencies are"} unresolved.\n" + "$lines\nResolve them first: tap Retry on the dependency banner (check your internet connection), or open the Dependencies screen."
+        return dev.ide.core.pocketDependencyFailure(
+            ctx.moduleBuildClosure(module).asSequence().flatMap { m ->
+                ctx.dependencies.declaredUnresolved(m).asSequence().map { m.name to it }
+            },
+        )
     }
 
     /** The entry point to launch for console [module]: the user-configured Run override if set (carrying the

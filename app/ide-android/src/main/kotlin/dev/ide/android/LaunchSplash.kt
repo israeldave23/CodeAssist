@@ -187,7 +187,7 @@ internal fun LaunchSplash(
                     .padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("DGA Pocket IDE Alpha 5 couldn't start", color = Color(0xFFE6E6EE), fontSize = 16.sp)
+                Text("DGA Pocket IDE Alpha 6 couldn't start", color = Color(0xFFE6E6EE), fontSize = 16.sp)
                 Text(
                     error,
                     color = Color(0xFF9A9AAA),

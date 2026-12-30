@@ -15,6 +15,8 @@ import dev.ide.android.daemon.PackageLaunchBridge
 import dev.ide.core.ApkInstaller
 import dev.ide.core.PocketInstallResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import dev.ide.core.stagePocketApk
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.nio.file.Files
@@ -103,8 +105,11 @@ class ApkInstallerImpl(
         val result = PocketInstallResult(sessionId)
         runCatching {
             installer.openSession(sessionId).use { session ->
-                session.openWrite("base.apk", 0, Files.size(apk)).use { out ->
-                    Files.newInputStream(apk).use { it.copyTo(out) }
+                val size = Files.size(apk)
+                session.openWrite("base.apk", 0, size).use { out ->
+                    Files.newInputStream(apk).use { input ->
+                        stagePocketApk(input, out, size) { log("Preparing ${apk.fileName} for installation: $it%") }
+                    }
                     session.fsync(out)
                 }
                 val action = "$INSTALL_ACTION.$sessionId"
@@ -112,12 +117,15 @@ class ApkInstallerImpl(
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
                 val pi = PendingIntent.getBroadcast(context, sessionId, Intent(action).setPackage(context.packageName), flags)
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 session.commit(pi.intentSender)
             }
         }.onFailure {
-            log("Install failed: ${it.message}")
+            pendingExtras.remove(packageName)
             dropReceiver(sessionId)
             installer.runCatching { abandonSession(sessionId) }
+            if (it is kotlinx.coroutines.CancellationException) throw it
+            log("Install failed: ${it.message}")
             return@withContext false
         }
         try {
@@ -249,7 +257,7 @@ class ApkInstallerImpl(
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 if (receivers[sessionId] !== this) return
-                if (!result.accepts(intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, sessionId))) return
+                if (!result.accepts(intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1))) return
                 when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)) {
                     PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                         // The OS install-confirmation dialog — launch the Intent it handed us. Under isolation the

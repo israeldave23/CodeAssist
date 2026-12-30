@@ -1,0 +1,42 @@
+name: Pocket Android
+on:
+  push:
+    branches: [dga/pocket-v2-alpha02, dga/pocket-v2, dga/pocket-alpha06-check]
+    paths:
+      - '**/*.kt'
+      - '**/*.kts'
+      - '**/*.xml'
+      - 'tools/verify*.py'
+      - '.github/workflows/pocket.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 platforms;android-36.1 build-tools;36.0.0"
+      - name: Build profile APK
+        run: ./gradlew :ide-android:assembleProfile -Pcodeassist.r8=false --max-workers=3
+      - name: Verify APK against runner key
+        run: |
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          cert=$(keytool -exportcert -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android | sha256sum | cut -d' ' -f1)
+          python3 tools/verify_pocket.py app/ide-android/build/outputs/apk/profile/*.apk --certificate "$cert"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pocket-test-apk
+          path: app/ide-android/build/outputs/apk/profile/*.apk
+          if-no-files-found: error
+      - name: Core, Android compiler and interface tests
+        run: |
+          ./gradlew --continue --max-workers=3 :ide-core:test --tests 'dev.ide.core.agent.Pocket*' --tests 'dev.ide.core.PocketRunTest' --tests 'dev.ide.core.Android*BuildTest' --tests 'dev.ide.core.AndroidPureKotlinActivityTest' :agent-ui:desktopTest --tests '*PocketPanelsTest' :ide-ui-components:desktopTest --tests '*PocketHistoryUiTest'

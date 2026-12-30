@@ -53,4 +53,53 @@ class PocketRunTest {
     @Test fun successfulRunCompletes(): Unit = runBlocking {
         assertTrue(finishPocketRun({ fail(it) }) { yield() })
     }
+
+    @Test fun stagingIsBoundedAndExact(): Unit = runBlocking {
+        val bytes = ByteArray(2_000_000) { it.toByte() }
+        val out = java.io.ByteArrayOutputStream()
+        val events = mutableListOf<Int>()
+        stagePocketApk(bytes.inputStream(), out, bytes.size.toLong()) { events.add(it) }
+        assertContentEquals(bytes, out.toByteArray())
+        assertEquals(0, events.first())
+        assertEquals(100, events.last())
+        assertTrue(events.size in 3..11 && events.zipWithNext().all { it.first < it.second })
+    }
+
+    @Test fun invalidSizesFailBeforeCommit(): Unit = runBlocking {
+        for (size in listOf(0L, 2L, 4L)) {
+            assertFailsWith<RuntimeException> {
+                stagePocketApk(ByteArray(3).inputStream(), java.io.ByteArrayOutputStream(), size) {}
+            }
+        }
+    }
+
+    @Test fun stopInterruptsCopy(): Unit = runBlocking {
+        val out = java.io.ByteArrayOutputStream()
+        val job = launch {
+            stagePocketApk(ByteArray(400000).inputStream(), out, 400000L) {
+                if (it > 0) cancel()
+            }
+            fail("A cancelled transfer must not proceed to commit")
+        }
+        job.join()
+        assertTrue(job.isCancelled)
+        assertTrue(out.size() in 1 until 400000)
+    }
+
+    @Test fun resolvedDependenciesAllowBuild() {
+        assertNull(pocketDependencyFailure(emptySequence()))
+    }
+
+    @Test fun dependencyFailureNamesTheModule() {
+        val message = assertNotNull(pocketDependencyFailure(sequenceOf("app" to "a:b:1")))
+        assertTrue(message.contains("1 declared dependency is unresolved"))
+        assertTrue(message.contains("a:b:1  (app)"))
+    }
+
+    @Test fun dependencyPreviewIsBounded() {
+        val message = assertNotNull(pocketDependencyFailure((1..1000).asSequence().map { "app" to "a:b:$it" }))
+        assertTrue(message.contains("988 more"))
+        assertFalse(message.contains("a:b:13"))
+        assertTrue(message.contains("Retry"))
+    }
 }
