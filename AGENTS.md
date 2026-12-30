@@ -17,3 +17,8 @@ links. Keep the verification results for provider simulation, live access and de
 behavior separate. Change the test package only when signing continuity requires it.
 When changing the application ID, also update the emulator harness, its manifest queries
 and the APK verifier. Only the user may decide to remove an older install.
+
+For workspace changes, test the compact layout with and without the optional tools
+and at normal and double text size. Keep the editor's reserved space in sync with
+the dock. Check that changing the displayed file or whitespace never grants approval.
+Review the Android navigation test and the Compose snapshots before updating status.

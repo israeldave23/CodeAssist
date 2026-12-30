@@ -1,8 +1,20 @@
-# Alpha 07 limitations
+# Alpha 08 limitations
 
 - This preview uses a separate package and a disposable test certificate. Import a
   project copy and configure provider profiles in the new installation. Private history
   and keys stay in the original app. A future in-place update requires signing continuity.
+- The compact bar hides during ordinary keyboard input, a focused lesson, Zen mode
+  or a full-screen preview. In a short or very narrow split window, scroll the row
+  sideways to see the other buttons. The wide editor still uses its side rails.
+- Comparison highlights mark one continuous range, which can include unchanged
+  text between separate differences. Line numbers refer to the displayed snippet.
+  When Show whitespace is on, copying visible code can copy the display symbols.
+  Turn it off before copying. Changing this setting never edits a file.
+- File navigation and approval state last for the current review only. Returning to
+  the request discards proposals. Closing the dialog or leaving the project can
+  discard the draft. Save source edits separately.
+- Large-text layouts have automated preview coverage. TalkBack, switch access,
+  third-party color schemes and vendor-specific font scaling still need device checks.
 - The provider tests use local simulated responses. Live provider authentication,
   provider billing, private gateways and model-specific answer quality need separate checks.
 - Multi-file review operates on up to four existing text sources and 24,000 combined

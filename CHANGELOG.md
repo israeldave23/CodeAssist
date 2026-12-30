@@ -1,5 +1,19 @@
 # Pocket IDE changes
 
+## 2.0.0-alpha08 (160)
+
+- Put Files and Build in the compact editor bar. Keep all buttons in the same order
+  as a build starts or finishes. Give large text a second row when space allows.
+- Added Go to file, Open files and Zen mode to More. Open tabs show their folders
+  and unsaved changes. Selecting a tab uses the existing editor buffer.
+- Added one comparison at a time, numbered file navigation, a summary of selected
+  files and a separate whitespace display. Auto-Fix and undo use the same comparison.
+- Added accessible names and states, larger tap targets and tests for narrow and
+  enlarged layouts, navigation, comparisons and Android Back behavior.
+- Placed unread counts beside the More icon so that `9+` stays legible at double
+  text size. The accessible label includes the full count.
+- Use `com.dga.pocketide.alpha08` so the previous test build can stay installed.
+
 ## 2.0.0-alpha07 (159)
 
 - Added **AI → More → Multi-file edit** with local source search, optional project

@@ -42,3 +42,26 @@ remote IDE RPC. Project changes reset the dialog and clear the backend draft.
    before writing and preserves newer edits on conflicts.
 6. Build observation records a matching outcome only while the affected file hashes
    still match. The history UI groups records by approval and evicts whole groups.
+
+## Mobile workspace in Alpha 08
+
+`CompactLayout` gives `BuildDock` and the editor spacer the same measured bar height.
+`workspaceLayout` takes the available width, height, system font scale and number of
+visible tools. It uses two rows when one row is too narrow and there is room for a
+second. In shorter windows each row can scroll horizontally. The wide layout retains
+its side rails. A build only changes the Build icon and its accessible state.
+
+| Entry | State owner | Action and return path |
+| --- | --- | --- |
+| Files, Search, Source | `IdeUiState` and the left drawer | Select a panel. Back dismisses it, while choosing a file returns to the editor. |
+| AI | Right-side tool registry | Open the primary tool. Back dismisses it. |
+| Build | `consoleOpen` and `BuildDock` | Open the console with the latest status. Starting a run remains a separate action. |
+| More | `moreOpen` and `WorkspaceShortcuts` | Open the Files palette, expand live tabs by recency or enter Zen mode. Back dismisses the sheet or exits Zen mode. |
+| Review edits | `MultiFilePanel` | Switch the visible proposal by index. Approval IDs are stored separately. Edit request discards proposals and preserves the task and file choices. |
+
+`PocketComparison` is a display component shared by the AI plugin, Auto-Fix and Fix
+history. It normalizes CRLF for display and compares a common prefix and a non-overlapping
+suffix. The two inner spans determine the highlights. This is linear in snippet length.
+Whitespace symbols are computed from those spans for display only. Original source
+snapshots, approval and restore stay in the core services. Switching the displayed file
+does not modify the selection or initiate a provider request.

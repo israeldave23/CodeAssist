@@ -1,13 +1,46 @@
-# DGA Pocket IDE 2.0.0-alpha07 for Android
+# DGA Pocket IDE 2.0.0-alpha08 for Android
 
-Alpha 7 uses Android 8.0 or later, version code 159 and package
-`com.dga.pocketide.alpha07`. It is based on CodeAssist 3.58.1.
+Alpha 8 uses Android 8.0 or later, version code 160 and package
+`com.dga.pocketide.alpha08`. It is based on CodeAssist 3.58.1.
 
 ## Before installing
 
-Install the new test APK alongside Alpha 6. Each version has separate app storage and
+Install the new test APK alongside Alpha 7. Each version has separate app storage and
 provider settings. Leave the previous installation intact until you have exported and tested
 a copy of each project. The test certificate in the linked build belongs to that run alone.
+
+## Navigate the mobile workspace
+
+Open a project and dismiss the keyboard to see the bottom bar. In a focused lesson,
+full-screen preview or Zen mode, return to the regular editor first. A wide window
+uses the existing side rails.
+
+| Control | What opens |
+| --- | --- |
+| Files | The project tree, even if Search was the last drawer you used |
+| Search | Project search |
+| Source | Version control when its plugin is enabled |
+| AI | Chat when it is the primary right-side tool |
+| Build | The build console, including before the first build. Tapping Build never starts a build. |
+| More | File shortcuts, notifications and project tools |
+
+Use **Back** to dismiss the active drawer, console or More sheet. The play button
+still starts Run. A check, cross or dash on Build indicates success, failure or a
+stopped build. Open the console for details. The badge on **More** shows `9+` when
+there are ten or more unread notifications. Open **More** to check notifications.
+
+### Return to work in progress
+
+1. Use **More → Go to file** to find a file by name.
+2. Open another file, then choose **More → Open files**. Expand the list to see
+   your open tabs, most recent first. Check the folder if two files share a name.
+3. Tap a file to return to its editor buffer. **Unsaved changes** means that tab
+   still needs saving. Switching tabs does not save or reload the file.
+4. Choose **More → Zen mode** with a file open to hide surrounding controls. Press
+   **Back** or use the exit button to return to the normal editor.
+
+Larger text can move the bottom controls into two rows. In short windows, scroll the
+row sideways if needed. You can still open Files from the top bar or swipe up for Build.
 
 ## Run a Java project
 
@@ -23,11 +56,12 @@ a copy of each project. The test certificate in the linked build belongs to that
 ## Move your work from an earlier alpha
 
 1. Leave the old app installed. Save your edits and export a copy of each project.
-2. Import a copy into Alpha 7. Check the files and build it before relying on the copy.
+2. Import a copy into Alpha 8. Check the files and build it before relying on the copy.
 3. Use **Copy handoff** in the old version and follow the import steps below for each project's notes.
 4. Recreate provider profiles separately. Saved keys and Auto-Fix history stay in the old app.
 
-The new controls are in English. Leave the AI plugin enabled to use them.
+Multi-file review uses English labels and requires the AI plugin. Files, Build and
+the workspace shortcuts also work with the plugin disabled.
 
 ## Review a multi-file edit
 
@@ -47,9 +81,12 @@ ask the model to change the default quantity from one to zero and update the tes
    It uses your chosen provider or gateway, including 9Router, without dispatching tools.
    Provider fees and normal key failover can apply. Closing the dialog cannot recall data
    that has already been transmitted.
-5. Review each **Before** and **After** block. Select **Apply this change** only for edits
-   you want. Check that the remaining edits still make sense together. **Plan only** allows
-   review without saving. **Auto accept** still requires approval in this dialog.
+5. Use the numbered file buttons or **Next file** to switch proposals. Inspect **Before**
+   and **After**. Tap **Apply this change** only for edits you want. A check marks each
+   selected file. Moving to another file cannot approve it. Check **Selected for saving**
+   before continuing. **Plan only** blocks saving. **Auto accept** still requires approval
+   in this dialog. **Edit request** returns to your task and file choices, discarding
+   proposals and approvals. Android Back has the same effect during an idle review.
 6. Use **Apply selected** or choose a non-installing build under **After approval** and tap
    **Apply and build**. The IDE requests that build once. It does not repeat model calls
    after a failed build. You can investigate a specific error with **AI Auto-Fix**.
@@ -62,6 +99,17 @@ the optional guidance limit is 4,000. The model can propose one contiguous repla
 per selected file. A missing or non-unique match, duplicate slot, unknown file, provider
 switch or stale editor buffer blocks the change. Refresh the review after correcting it.
 The catalog skips hidden paths, symlinks and common build and vendor folders.
+
+### Read a code comparison
+
+A minus sign marks the current snippet and a plus sign marks the replacement. On a wide
+screen the snippets sit side by side. A narrow screen or larger text stacks them. For
+undo, **Applied** shows the recorded edit and **Restore** shows what would replace it.
+Check the entire snippet, including the context around the highlighted range.
+
+Use **Show whitespace** to display spaces (·), tabs (→) and line breaks (↵). Turn it off
+before copying code. These symbols never go into the saved file. The same control appears
+in **AI Auto-Fix** and **Fix history**. An empty replacement removes the indicated text.
 
 ## Previous changes in Alpha 6
 
@@ -206,21 +254,22 @@ existing build, its package, signing identity and version code must be compatibl
 ```sh
 ./gradlew :ide-core:test --tests 'dev.ide.core.agent.Pocket*' --tests 'dev.ide.core.PocketRunTest'
 ./gradlew :agent-ui:desktopTest --tests '*PocketPanelsTest'
-./gradlew :ide-ui-components:desktopTest --tests '*PocketHistoryUiTest'
+./gradlew :ide-ui-components:desktopTest --tests '*PocketHistoryUiTest' --tests '*PocketComparisonTest'
+./gradlew :ide-ui-screens:desktopTest --tests '*PocketWorkspaceTest'
 ./gradlew :ide-core:test --tests 'dev.ide.core.Android*BuildTest' --tests 'dev.ide.core.AndroidPureKotlinActivityTest'
 ./gradlew :ide-android:assembleProfile -Pcodeassist.r8=false
 python3 tools/verify_ad_free.py app/ide-android/build/outputs/apk/profile/*.apk
 ```
 
-The commands below use the certificate for the Alpha 7 APK listed in PROJECT_STATUS.md.
+The commands below use the certificate for the Alpha 8 APK listed in PROJECT_STATUS.md.
 For your own build, replace the fingerprint with the SHA-256 digest from your trusted signing key.
 With `--device`, put Android Platform Tools on PATH and choose a dedicated, booted test device.
 The check reinstalls with `adb install -r` and stops the current app process, so save any open
 work first. It never uninstalls an existing package.
 
 ```sh
-python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha07.apk --certificate 9025242a99477d11709358f96498459312f96107bba1cfb35e26ab5aaffa3904
-python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha07.apk --certificate 9025242a99477d11709358f96498459312f96107bba1cfb35e26ab5aaffa3904 --device emulator-5554
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha08.apk --certificate 3d6d5f40aeb524fece4a55e691d0b97745dbdfb03d4816047c971da3c8c02f70
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha08.apk --certificate 3d6d5f40aeb524fece4a55e691d0b97745dbdfb03d4816047c971da3c8c02f70 --device emulator-5554
 ```
 
 To check a sample on a disposable emulator, set `POCKET_SAMPLE_APK` to a new absolute file

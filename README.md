@@ -1,14 +1,20 @@
 # DGA Pocket IDE 2
 
 This personal Android build is based on [CodeAssist](https://github.com/tyron12233/CodeAssist)
-3.58.1. **DGA Pocket IDE Alpha 7** (2.0.0-alpha07, code 159) uses
-`com.dga.pocketide.alpha07`. It can be installed alongside Alpha 6. Keep your existing
+3.58.1. **DGA Pocket IDE Alpha 8** (2.0.0-alpha08, code 160) uses
+`com.dga.pocketide.alpha08`. It can be installed alongside Alpha 7. Keep your existing
 installation while you export and verify copies of your projects.
 
-Open the project editor, choose **AI → More → Multi-file edit**, and select up to four
+On phones, dismiss the keyboard to see **Files** and **Build** in the bottom bar.
+Under **More** you can jump to a file, switch between open tabs without losing
+unsaved text, or use Zen mode. The bottom bar makes room for larger text. See the
+[mobile workspace guide](docs/pocket-v2.md#navigate-the-mobile-workspace).
+
+Choose **AI → More → Multi-file edit** and select up to four
 Kotlin, Java or XML files. Preview the request, check the proposed changes individually,
-then save the ones you approve. A single optional build can check your edits. Restore the
-set later from **Build → Fix history**.
+then save the ones you approve. Numbered buttons switch between proposals. The
+comparison highlights changes and can show spaces, tabs and line breaks. A single
+optional build can check your edits. Restore the set later from **Build → Fix history**.
 
 Read the [edit walkthrough](docs/pocket-v2.md#review-a-multi-file-edit),
 [phase status](PROJECT_STATUS.md), [known limitations](KNOWN_ISSUES.md)
