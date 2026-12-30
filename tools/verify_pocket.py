@@ -56,13 +56,14 @@ def launch(apk, device):
     if adb("shell", "getprop", "sys.boot_completed").strip() != "1":
         raise RuntimeError("Wait for Android to finish starting.")
     # Reinstall only. A mismatched signing key must leave existing projects untouched.
-    result = adb("install", "-r", str(apk), timeout=600)
+    # A cold software emulator may need over 15 minutes to transfer and optimize the bundled compilers.
+    result = adb("install", "-r", str(apk), timeout=1800)
     if "Success" not in result:
         raise RuntimeError(result)
     adb("shell", "am", "force-stop", PACKAGE)
     start = adb("shell", "am", "start", "-W", "-n", PACKAGE + "/dev.ide.android.MainActivity")
     if "Status: ok" not in start:
-        raise RuntimeError(start)
+        raise RuntimeError("Android did not confirm a timely first frame. Check the device and logcat.\n" + start)
     pid = adb("shell", "pidof", PACKAGE).strip()
     time.sleep(15)
     if not pid or pid != adb("shell", "pidof", PACKAGE).strip():
