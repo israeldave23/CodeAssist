@@ -1,15 +1,14 @@
-# DGA Pocket IDE 2.0.0-alpha05 for Android
+# DGA Pocket IDE 2.0.0-alpha06 for Android
 
-**DGA Pocket IDE Alpha 5** is an ad-free test build based on CodeAssist 3.58.1.
-It requires Android 8.0 or later. Alpha 5 uses version code 157 and the testing package
-`com.dga.pocketide.testing`. The Alpha 3 signing key was unavailable, so this build
-installs alongside Alpha 3. The new test key is separate from the source code.
+Alpha 6 uses Android 8.0 or later, version code 158 and package
+`com.dga.pocketide.testing`. It is based on CodeAssist 3.58.1.
 
-## Update from Alpha 4
+## Before installing
 
-Back up the projects you need. Install the distributed Alpha 5 APK over the distributed
-Alpha 4 APK without clearing storage. Android checks the signature. If it reports a
-conflict, keep the existing app and export the projects before changing installs.
+Export projects and verify the copies first. This version shares the Alpha 5 package ID.
+A different test certificate prevents an in-place update. If Android reports a conflict,
+keep your existing installation and use a separate test device or rebuild with your original key.
+Provider credentials and private history do not move with an exported project.
 
 ## Run a Java project
 
@@ -25,13 +24,22 @@ conflict, keep the existing app and export the projects before changing installs
 ## Move your work from Alpha 3
 
 1. Leave the old app installed. Save your edits and export a copy of each project.
-2. Import a copy into Alpha 5. Check the files and build it before relying on the copy.
+2. Import a copy into Alpha 6. Check the files and build it before relying on the copy.
 3. Use **Copy handoff** in Alpha 3 and follow the import steps below for each project's notes.
 4. Recreate provider profiles separately. Saved keys and Auto-Fix history stay in the old app.
 
 The new controls are in English. Leave the AI plugin enabled to use them.
 
-## What changed in Alpha 5
+## What changed in Alpha 6
+
+- Run Debug shows progress while copying the APK to the built-in installer. At 100% the
+  transfer is complete. Wait for Android to confirm installation before judging the result.
+- Stop during transfer cancels staging. Empty or incomplete files fail before submission.
+  Once Android accepts the request, use its own dialog to cancel.
+- The console lists up to 12 unresolved dependencies. Review the remaining entries in
+  Dependencies, check connectivity, repository declarations and versions, then retry.
+
+## Previous changes in Alpha 5
 
 - On low-memory Android devices or devices reporting at most two processors, the
   IDE serializes background indexing and limits concurrent segment loading.
@@ -156,13 +164,7 @@ in memory for the session.
 
 ## Build and check from source
 
-The combined Alpha 5 patch contains the Alpha 3 through Alpha 5 commits. Use a clean branch
-based on `45332b6d02407be0eb5ce24406e7aad5e2a1a979` on `israeldave23/CodeAssist`
-(`dga/pocket-v2-alpha02`). If you already have the Alpha 5 branch, skip this step.
-
-```sh
-git am /path/to/DGA-Pocket-IDE-2.0.0-alpha05.patch
-```
+Use the current `dga/pocket-v2-alpha02` branch. It includes the preceding phases.
 
 Use the SDK and JDK setup in the root README. Put Android Build Tools on PATH.
 Keep the keystore used to sign your own builds outside Git. To install updates over an
@@ -177,15 +179,15 @@ existing build, its package, signing identity and version code must be compatibl
 python3 tools/verify_ad_free.py app/ide-android/build/outputs/apk/profile/*.apk
 ```
 
-For the distributed APK use the pinned test certificate. To check a build you signed yourself,
-add `--certificate SHA256` with your certificate fingerprint from a trusted copy of your keystore.
+The commands below use the certificate for the Alpha 6 APK from CI run 52762975829.
+For your own build, replace the fingerprint with the SHA-256 digest from your trusted signing key.
 With `--device`, put Android Platform Tools on PATH and choose a dedicated, booted test device.
 The check reinstalls with `adb install -r` and stops the current app process, so save any open
 work first. It never uninstalls an existing package.
 
 ```sh
-python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha05.apk
-python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha05.apk --device emulator-5554
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha06.apk --certificate a1ef6c9a5752c954764ec83f50d11aed2f57ee39d1de9c29a9c3a63237f8692f
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha06.apk --certificate a1ef6c9a5752c954764ec83f50d11aed2f57ee39d1de9c29a9c3a63237f8692f --device emulator-5554
 ```
 
 To check a sample on a disposable emulator, set `POCKET_SAMPLE_APK` to a new absolute file

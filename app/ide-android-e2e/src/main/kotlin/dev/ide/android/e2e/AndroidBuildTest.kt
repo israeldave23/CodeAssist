@@ -14,6 +14,8 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class AndroidBuildTest : E2eTest() {
+    // Exercise real onboarding. Android 11 can deny shell access to the IDE prefs folder.
+    override fun seed(): Map<String, String> = emptyMap()
 
     @Test
     fun javaAndroidAppBuildsInstallsAndBundles() {

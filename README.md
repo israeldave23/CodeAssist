@@ -1,15 +1,13 @@
 # DGA Pocket IDE 2
 
 This personal Android build is based on [CodeAssist](https://github.com/tyron12233/CodeAssist)
-3.58.1. **DGA Pocket IDE Alpha 5** uses the testing package `com.dga.pocketide.testing`.
-Keep Alpha 3 installed until you have exported and checked your projects in Alpha 5.
-Each installation has its own storage and provider settings.
+3.58.1. **DGA Pocket IDE Alpha 6** (2.0.0-alpha06, code 158) uses
+`com.dga.pocketide.testing`. Export projects before switching builds. Each fresh CI runner
+uses its own debug certificate, so Android may refuse to update a previous installation.
 
-Version 2.0.0-alpha05 keeps the Alpha 4 application ID. The distributed APK uses the
-same signing certificate. Low-memory Android devices and those with up to two
-processors use one background index worker. Run Debug waits for the built-in Android
-installer to report its decision. A refused installation fails the Run while leaving
-the APK build verdict visible.
+Run Debug now shows APK transfer progress and checks for cancellation before requesting
+installation. Long dependency failures show a count and up to 12 examples.
+See [phase status](PROJECT_STATUS.md) and [test instructions](TESTING.md).
 
 The IDE checks for stale or unreadable 9Router profiles before saving
 and rejects oversized tool test replies. It retains the text and tool checks, private
@@ -32,7 +30,7 @@ variant uses a local debug key. Keep that key for future updates.
 python3 tools/verify_ad_free.py app/ide-android/build/outputs/apk/profile/*.apk
 ```
 
-For the distributed Alpha 5 test APK, run `python3 tools/verify_pocket.py APK`.
+For a locally signed APK, run `python3 tools/verify_pocket.py APK --certificate SHA256`.
 The optional `--device SERIAL` installs the APK and checks a cold launch on an
 already started test device. See [the verification guide](docs/pocket-v2.md#build-and-check-from-source)
 for how to verify your own signing key.
