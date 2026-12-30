@@ -13,6 +13,7 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import dev.ide.android.daemon.PackageLaunchBridge
 import dev.ide.core.ApkInstaller
+import dev.ide.core.PocketInstallResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -64,7 +65,7 @@ class ApkInstallerImpl(
         if (!Files.exists(apk)) { log("APK not found: $apk"); return@withContext false }
         // Only an APK this IDE's build signed, byte for byte: never one that came from a download or a clone.
         if (!dev.ide.android.support.BuiltApks.isRecorded(apk)) {
-            log("Not installing ${apk.fileName}: CodeAssist installs only APKs its own build made. Build the app again to install it.")
+            log("Not installing ${apk.fileName}: DGA Pocket IDE installs only APKs its own build made. Build the app again to install it.")
             return@withContext false
         }
         chosenInstaller(log)?.let { app ->
@@ -99,6 +100,7 @@ class ApkInstallerImpl(
                 },
             )
         }.getOrElse { log("Install failed: ${it.message}"); return@withContext false }
+        val result = PocketInstallResult(sessionId)
         runCatching {
             installer.openSession(sessionId).use { session ->
                 session.openWrite("base.apk", 0, Files.size(apk)).use { out ->
@@ -106,7 +108,7 @@ class ApkInstallerImpl(
                     session.fsync(out)
                 }
                 val action = "$INSTALL_ACTION.$sessionId"
-                registerStatusReceiver(sessionId, action, packageName, log)
+                registerStatusReceiver(sessionId, action, packageName, log, result)
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                     (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
                 val pi = PendingIntent.getBroadcast(context, sessionId, Intent(action).setPackage(context.packageName), flags)
@@ -118,8 +120,20 @@ class ApkInstallerImpl(
             installer.runCatching { abandonSession(sessionId) }
             return@withContext false
         }
-        log("Installing ${apk.fileName}…")
-        true
+        try {
+            log("Waiting for Android to install ${apk.fileName}…")
+            result.await(INSTALL_WAIT_MS) ?: run {
+                log("No install result from Android. Check the installed app before retrying.")
+                false
+            }
+        } finally {
+            dropReceiver(sessionId)
+            if (result.accepts(sessionId)) {
+                result.cancel()
+                pendingExtras.remove(packageName)
+                runCatching { installer.abandonSession(sessionId) }
+            }
+        }
     }
 
     /**
@@ -158,10 +172,10 @@ class ApkInstallerImpl(
         // A Settings screen opened while the IDE is in the background is dropped by the OS, so wait for the
         // user to return first (the build may have finished while they were in another app).
         if (!awaitUi { isUiInForeground() }) {
-            log("Allow CodeAssist to install apps (Settings → Install unknown apps), then Run again.")
+            log("Allow DGA Pocket IDE to install apps (Settings → Install unknown apps), then Run again.")
             return false
         }
-        log("Allow CodeAssist to install apps (Settings → Install unknown apps). The install continues when you come back.")
+        log("Allow DGA Pocket IDE to install apps (Settings → Install unknown apps). The install continues when you come back.")
         val opened = runCatching {
             context.startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
@@ -231,22 +245,34 @@ class ApkInstallerImpl(
         }
     }
 
-    private fun registerStatusReceiver(sessionId: Int, action: String, packageName: String, log: (String) -> Unit) {
+    private fun registerStatusReceiver(sessionId: Int, action: String, packageName: String, log: (String) -> Unit, result: PocketInstallResult) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
+                if (receivers[sessionId] !== this) return
+                if (!result.accepts(intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, sessionId))) return
                 when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)) {
                     PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                         // The OS install-confirmation dialog — launch the Intent it handed us. Under isolation the
                         // UI process starts it.
                         @Suppress("DEPRECATION") val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-                        if (confirm != null && !PackageLaunchBridge.forwardInstallConfirm(confirm)) {
-                            runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        runCatching {
+                            requireNotNull(confirm) { "Missing Android confirmation" }
+                            if (!PackageLaunchBridge.forwardInstallConfirm(confirm)) {
+                                context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }.onFailure {
+                            log("Could not open install confirmation: ${it.message}")
+                            runCatching { context.packageManager.packageInstaller.abandonSession(sessionId) }
+                            pendingExtras.remove(packageName)
+                            result.finish(false)
                         }
                     }
                     PackageInstaller.STATUS_SUCCESS -> {
                         log("Installed $packageName.")
                         dropReceiver(sessionId)
-                        launchInstalled(packageName, log)
+                        val dispatched = runCatching { launchInstalled(packageName, log) }
+                            .onFailure { log("Installed, but launch failed: ${it.message}") }
+                        result.finish(dispatched.isSuccess)
                     }
                     else -> {
                         val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
@@ -256,6 +282,7 @@ class ApkInstallerImpl(
                         val mismatch = msg != null && dev.ide.android.support.InstallFailures.isSignatureMismatch(msg)
                         dev.ide.android.support.InstallFailures.explain(status, msg, packageName, uninstallOffered = mismatch)
                             .lines().forEach(log)
+                        result.finish(false)
                         if (mismatch) offerUninstall(packageName)
                         dropReceiver(sessionId)
                     }
@@ -281,6 +308,7 @@ class ApkInstallerImpl(
 
     private companion object {
         const val INSTALL_ACTION = "dev.ide.android.INSTALL_STATUS"
+        const val INSTALL_WAIT_MS = 10 * 60_000L
         const val POLL_MS = 300L
         const val PERMISSION_WAIT_MS = 5 * 60_000L
     }

@@ -60,8 +60,9 @@ class AndroidDeviceTools(
 /**
  * Installs (and then launches) a freshly built APK: the on-device "Run" for an android-app. Supplied by
  * :ide-android (it needs Android's `PackageInstaller` + the OS install-confirmation UI); null on the
- * desktop, where the android task stops at producing the signed artifact. [installAndLaunch] returns once
- * the installation is initiated and streams progress + the eventual launch to [log].
+ * desktop, where the android task stops at producing the signed artifact. The system installer waits for Android’s
+ * result and requests launch on success. External installers can only confirm the handoff.
+ * The activity’s eventual launch is reported separately to [log].
  */
 interface ApkInstaller {
     suspend fun installAndLaunch(apk: Path, packageName: String, log: (String) -> Unit): Boolean

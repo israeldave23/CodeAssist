@@ -947,6 +947,16 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
         return preparing.compareAndSet(token, 0)
     }
 
+    // Never append preparation messages to a newer Run after Stop.
+    private fun preparingStep(message: String) {
+        val token = preparingHere.get() ?: return
+        _buildState.update { state ->
+            if (preparing.get() == token && state.status == RunStatus.Running) {
+                state.copy(log = state.log + logLine(message))
+            } else state
+        }
+    }
+
     private fun ignoreWhileRunning() {
         // Dropped, but never silently: in the remote (:build daemon) flow the UI has already shown an
         // optimistic Running for ITS request, and a silent drop here would leave it waiting forever on
@@ -960,6 +970,7 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
     fun runTask(id: String) {
         // A Run this service is preparing shows Running already; its own call passes.
         if (_buildState.value.status == RunStatus.Running && preparingHere.get() == null) return ignoreWhileRunning()
+        preparingStep("Saving open files…")
         ctx.flushOpenDocuments() // save unsaved editor buffers so the compiler sees the latest source
         runCatching { ctx.ensureKotlinStdlib() } // a newly-added .kt module needs the stdlib dep before it builds/runs
         // Graph construction + topological ordering run synchronously here; a misconfiguration (cyclic deps,
@@ -1304,6 +1315,7 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                         ?: return fail("Internal error: no project for module '${module.name}'.")
                     // Installed on this device when the installer has no other to pick: dex for it, not for the minSdk.
                     val request = BuildRequest(listOf(module.id), VariantSelector(variant), BuildGoal.ASSEMBLE)
+                    preparingStep("Preparing Android tools and signing for $variant. The first run can take longer.")
                     val graph =
                         if (installer.choosesTarget) android.createBuildGraph(project, request, buildContext())
                         else android.createRunGraph(project, request, buildContext())
@@ -1334,10 +1346,11 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                         onComplete = if (participantIo != null) ::finalizeRunConsole else null,
                     ) { log ->
                         val launched = installer.installAndLaunch(apk, launchPkg, target, participant?.second.orEmpty(), log)
-                        if (participant != null && participantIo != null && launched) {
+                        check(launched) { "APK built, but installation did not complete. Check the installer messages above." }
+                        if (participant != null && participantIo != null) {
                             participant.first.afterLaunch(module, variant, participantIo, log)
                         }
-                        if (isPlugin && launched) {
+                        if (isPlugin) {
                             log("After installation, open Settings > Plugins to check the plugin status.")
                         }
                     }
@@ -1654,7 +1667,7 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
             }
             Guards.broker = null
             _permissionRequest.value = null
-            val succeeded = outcome?.succeeded == true
+            var succeeded = outcome?.succeeded == true
             // The build's own time, taken before the post-build step: installing can wait minutes on the user
             // (the "Install unknown apps" screen), and that read as a 13 minute build of up-to-date tasks.
             val elapsed = System.currentTimeMillis() - start
@@ -1664,23 +1677,14 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                 st.copy(log = st.log + buildVerdict(succeeded, elapsed, st.diagnostics))
             }
             if (succeeded && onSuccess != null) {
-                runCatching {
+                succeeded = dev.ide.core.finishPocketRun(onError = { message ->
+                    _buildState.update { it.copy(log = it.log + logLine(message, UiLogLevel.Error)) }
+                }) {
                     onSuccess { line ->
-                        _buildState.update { st ->
-                            st.copy(
-                                log = st.log + logLine(
-                                    line
-                                )
-                            )
-                        }
+                        _buildState.update { it.copy(log = it.log + logLine(line)) }
                     }
-                }.onFailure {
-                    ctx.buildLog.log(
-                        BuildLogEntry(
-                            "post-build step failed: ${it.message}", BuildLogLevel.ERROR
-                        )
-                    )
                 }
+                ensureActive()
             }
             _buildState.update {
                 it.copy(

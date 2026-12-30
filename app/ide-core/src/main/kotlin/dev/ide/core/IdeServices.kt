@@ -506,14 +506,13 @@ class IdeServices private constructor(
 
     private val docVersion = AtomicLong(0)
 
-    // On a 32-bit ARM process, serialize ALL background index-scope work (the initial build launch, per-save
-    // reindex, warm-ups) onto ONE thread so it never fans across the shared pool alongside the editor — part of
-    // collapsing concurrent heap churn away from the `ide-engine` thread to stop provoking the 32-bit-ART
-    // torn-reference SIGSEGV (see [dev.ide.platform.RuntimeInfo]). 64-bit / desktop keep one thread per core.
-    // Either way they are lowered-priority threads ([BackgroundThreads]), not the shared Default pool, so the
-    // index build yields the CPU to the UI thread and the GC on a slow phone instead of competing with them.
+    // Use the same limit for the dispatcher and internal index workers.
+    private val serialIndex = serialPocketIndex(
+        dev.ide.platform.RuntimeInfo.is32Bit, androidTools != null, DeviceMemory.isLow,
+        Runtime.getRuntime().availableProcessors(),
+    )
     private val indexDispatcher: CoroutineDispatcher =
-        if (dev.ide.platform.RuntimeInfo.is32Bit) sharedIndexDispatcher1 else sharedIndexDispatcher
+        if (serialIndex) sharedIndexDispatcher1 else sharedIndexDispatcher
     private val indexScope = CoroutineScope(SupervisorJob() + indexDispatcher)
 
     /** The project-open index build, so work that must not overlap its memory peak can wait for it. */
@@ -585,7 +584,7 @@ class IdeServices private constructor(
             sourceCacheRoot = store.rootPath.resolve(".platform/caches/source-index"),
             // 32-bit ARM ART: build on ONE thread so the index never allocates wide alongside the editor's
             // ide-engine thread (the 32-bit torn-reference SIGSEGV mitigation; see dev.ide.platform.RuntimeInfo).
-            singleThreadedBuild = dev.ide.platform.RuntimeInfo.is32Bit,
+            singleThreadedBuild = serialIndex,
             // Library source archives feed only parameter names and javadoc; build them after each pass so they
             // never hold up readiness or the next pass (they were the costliest artifacts in the field).
             deferSourceArchives = true,
@@ -7139,7 +7138,7 @@ private val sharedIndexDispatcher: CoroutineDispatcher by lazy {
         .asCoroutineDispatcher()
 }
 
-/** The 32-bit ART variant: every index-scope task on one thread (see [dev.ide.platform.RuntimeInfo]). */
+/** The constrained-device variant: every index-scope task on one thread (see [dev.ide.platform.RuntimeInfo]). */
 private val sharedIndexDispatcher1: CoroutineDispatcher by lazy {
     BackgroundThreads.single("ide-index").asCoroutineDispatcher()
 }

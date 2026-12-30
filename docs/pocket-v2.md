@@ -1,20 +1,47 @@
-# DGA Pocket IDE 2.0.0-alpha04 for Android
+# DGA Pocket IDE 2.0.0-alpha05 for Android
 
-**DGA Pocket IDE Alpha 4** is an ad-free test build based on CodeAssist 3.58.1.
-It requires Android 8.0 or later. Alpha 4 uses version code 156 and the testing package
+**DGA Pocket IDE Alpha 5** is an ad-free test build based on CodeAssist 3.58.1.
+It requires Android 8.0 or later. Alpha 5 uses version code 157 and the testing package
 `com.dga.pocketide.testing`. The Alpha 3 signing key was unavailable, so this build
 installs alongside Alpha 3. The new test key is separate from the source code.
+
+## Update from Alpha 4
+
+Back up the projects you need. Install the distributed Alpha 5 APK over the distributed
+Alpha 4 APK without clearing storage. Android checks the signature. If it reports a
+conflict, keep the existing app and export the projects before changing installs.
+
+## Run a Java project
+
+1. Create an Android App using Java or open a saved project. Save your edits.
+2. Tap the play icon and choose **Run Debug · app**. The build console shows the compiler outcome.
+3. For the built-in installer, allow installation from DGA Pocket IDE in Android Settings
+   if prompted. Return to the IDE and approve the Android confirmation for your sample.
+4. Check the console for Android’s install result and check the launched activity.
+   If you decline, the APK can still be valid even though Run reports failure.
+   The installer wait ends after ten minutes. Check the installed app before retrying.
+   External installers confirm handoff only. Launching a screen is a separate operation.
 
 ## Move your work from Alpha 3
 
 1. Leave the old app installed. Save your edits and export a copy of each project.
-2. Import a copy into Alpha 4. Check the files and build it before relying on the copy.
+2. Import a copy into Alpha 5. Check the files and build it before relying on the copy.
 3. Use **Copy handoff** in Alpha 3 and follow the import steps below for each project's notes.
 4. Recreate provider profiles separately. Saved keys and Auto-Fix history stay in the old app.
 
 The new controls are in English. Leave the AI plugin enabled to use them.
 
-## What changed in Alpha 4
+## What changed in Alpha 5
+
+- On low-memory Android devices or devices reporting at most two processors, the
+  IDE serializes background indexing and limits concurrent segment loading.
+  Larger 64-bit devices keep parallel indexing.
+- The default installer checks the session ID and waits for Android’s response.
+  Stop cancels the wait. An install failure or timeout no longer counts as a successful Run.
+- The new PocketRunTest suite covers concurrency limits, session identity, duplicate
+  results, timeout, rejection, cancellation and success.
+
+## Previous changes in Alpha 4
 
 - Saving or deleting a profile checks the saved list against the version loaded by this session.
   If the list changed, restart the IDE to reload it. If the stored list is unreadable, the IDE
@@ -129,12 +156,12 @@ in memory for the session.
 
 ## Build and check from source
 
-The combined Alpha 4 patch contains the Alpha 3 and Alpha 4 commits. Use a clean branch
+The combined Alpha 5 patch contains the Alpha 3 through Alpha 5 commits. Use a clean branch
 based on `45332b6d02407be0eb5ce24406e7aad5e2a1a979` on `israeldave23/CodeAssist`
-(`dga/pocket-v2-alpha02`). If you already have the Alpha 4 branch, skip this step.
+(`dga/pocket-v2-alpha02`). If you already have the Alpha 5 branch, skip this step.
 
 ```sh
-git am /path/to/DGA-Pocket-IDE-2.0.0-alpha04.patch
+git am /path/to/DGA-Pocket-IDE-2.0.0-alpha05.patch
 ```
 
 Use the SDK and JDK setup in the root README. Put Android Build Tools on PATH.
@@ -142,7 +169,7 @@ Keep the keystore used to sign your own builds outside Git. To install updates o
 existing build, its package, signing identity and version code must be compatible.
 
 ```sh
-./gradlew :ide-core:test --tests 'dev.ide.core.agent.Pocket*'
+./gradlew :ide-core:test --tests 'dev.ide.core.agent.Pocket*' --tests 'dev.ide.core.PocketRunTest'
 ./gradlew :agent-ui:desktopTest --tests '*PocketPanelsTest'
 ./gradlew :ide-ui-components:desktopTest --tests '*PocketHistoryUiTest'
 ./gradlew :ide-core:test --tests 'dev.ide.core.Android*BuildTest' --tests 'dev.ide.core.AndroidPureKotlinActivityTest'
@@ -157,8 +184,8 @@ The check reinstalls with `adb install -r` and stops the current app process, so
 work first. It never uninstalls an existing package.
 
 ```sh
-python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha04.apk
-python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha04.apk --device emulator-5554
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha05.apk
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha05.apk --device emulator-5554
 ```
 
 To check a sample on a disposable emulator, set `POCKET_SAMPLE_APK` to a new absolute file
