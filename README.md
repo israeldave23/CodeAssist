@@ -1,12 +1,13 @@
 # DGA Pocket IDE 2
 
 This personal Android build is based on [CodeAssist](https://github.com/tyron12233/CodeAssist)
-3.58.1. The application ID is `com.dga.pocketide.alpha03`, so it has its own projects and settings.
-Export projects from an existing installation before importing them here.
+3.58.1. **DGA Pocket IDE Alpha 4** uses the testing package `com.dga.pocketide.testing`.
+Keep Alpha 3 installed until you have exported and checked your projects in Alpha 4.
+Each installation has its own storage and provider settings.
 
-Version 2.0.0-alpha03 adds an optional two-turn tool calling test for 9Router and
-a private Markdown import with review for project notes. It retains the text check,
-local Auto-Fix history and guarded restore from Alpha 2.
+Version 2.0.0-alpha04 checks for stale or unreadable 9Router profiles before saving
+and rejects oversized tool test replies. It retains the text and tool checks, private
+project notes, reviewed handoff import and local Auto-Fix history with guarded restore.
 See [the Android quick start](docs/pocket-v2.md) for setup, usage and limitations.
 
 The Android app ships without ad networks, the consent SDK, or rewarded ads. The AI service
@@ -24,6 +25,11 @@ variant uses a local debug key. Keep that key for future updates.
 ./gradlew :ide-android:assembleProfile -Pcodeassist.r8=false
 python3 tools/verify_ad_free.py app/ide-android/build/outputs/apk/profile/*.apk
 ```
+
+For the distributed Alpha 4 test APK, run `python3 tools/verify_pocket.py APK`.
+The optional `--device SERIAL` installs the APK and checks a cold launch on an
+already started test device. See [the verification guide](docs/pocket-v2.md#build-and-check-from-source)
+for how to verify your own signing key.
 
 ## CodeAssist
 

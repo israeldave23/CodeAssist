@@ -71,6 +71,29 @@ class PocketV2Test {
         assertEquals(1, routes.list().size)
     }
 
+    @Test fun staleProfileListCannotOverwriteANewerRevision() {
+        var raw: String? = null
+        val first = RouterVault({ raw }, { raw = it })
+        val second = RouterVault({ raw }, { raw = it })
+        val id = first.save(profile, "sample")
+        val current = raw
+        assertFailsWith<IllegalStateException> { second.save(profile.copy(name = "Other"), "unrelated") }
+        assertEquals(current, raw)
+        first.save(first.list().single().copy(name = "Renamed"), null)
+        assertEquals("sample", first.route(id)?.key)
+        first.delete(id)
+        assertNull(raw)
+    }
+
+    @Test fun unreadableProfileDataSurvivesSaveAndDeleteAttempts() {
+        var raw: String? = "[truncated"
+        val vault = RouterVault({ raw }, { raw = it })
+        assertTrue(vault.list().isEmpty())
+        assertFailsWith<IllegalStateException> { vault.save(profile, "") }
+        assertFailsWith<IllegalStateException> { vault.delete("unavailable") }
+        assertEquals("[truncated", raw)
+    }
+
     @Test fun optInOnlyAndNoCrossProjectMemory() {
         val one = ProjectMemory("/one", "Kotlin", "snake_case", "v1", "backup")
         assertNull(PocketMemory.context(one))

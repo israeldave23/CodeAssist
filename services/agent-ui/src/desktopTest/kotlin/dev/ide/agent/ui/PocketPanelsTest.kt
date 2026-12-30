@@ -1,10 +1,9 @@
 package dev.ide.agent.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
@@ -76,7 +75,10 @@ class PocketPanelsTest {
     private fun render(name: String, dark: Boolean, width: Int, content: @Composable () -> Unit) {
         val scene = ImageComposeScene(width = width * 2, height = 1600, density = Density(2f)) {
             CodeAssistTheme(dark = dark) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(16.dp)) { content() }
+                // Supply the same foreground content color as the actual dialog, including in dark mode.
+                Surface(Modifier.fillMaxSize()) {
+                    Box(Modifier.padding(16.dp)) { content() }
+                }
             }
         }
         try {

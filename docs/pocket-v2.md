@@ -1,12 +1,28 @@
-# DGA Pocket IDE 2.0.0-alpha03 for Android
+# DGA Pocket IDE 2.0.0-alpha04 for Android
 
-This ad-free build of CodeAssist 3.58.1 appears as **DGA Pocket IDE Alpha 3**.
-Its package ID is `com.dga.pocketide.alpha03`. The Alpha 2 signing key was unavailable.
-This version installs alongside Alpha 2. Keep your existing app installed while you
-export each project and import a copy here. Check that the project opens and builds.
-Use **Copy handoff** in Alpha 2 to transfer notes using the steps below.
-Recreate provider profiles separately. Credentials and fix history stay in the old installation.
+**DGA Pocket IDE Alpha 4** is an ad-free test build based on CodeAssist 3.58.1.
+It requires Android 8.0 or later. Alpha 4 uses version code 156 and the testing package
+`com.dga.pocketide.testing`. The Alpha 3 signing key was unavailable, so this build
+installs alongside Alpha 3. The new test key is separate from the source code.
+
+## Move your work from Alpha 3
+
+1. Leave the old app installed. Save your edits and export a copy of each project.
+2. Import a copy into Alpha 4. Check the files and build it before relying on the copy.
+3. Use **Copy handoff** in Alpha 3 and follow the import steps below for each project's notes.
+4. Recreate provider profiles separately. Saved keys and Auto-Fix history stay in the old app.
+
 The new controls are in English. Leave the AI plugin enabled to use them.
+
+## What changed in Alpha 4
+
+- Saving or deleting a profile checks the saved list against the version loaded by this session.
+  If the list changed, restart the IDE to reload it. If the stored list is unreadable, the IDE
+  refuses to replace it. Keep app data intact while you check the device's storage and keystore.
+- A tool test fails if the final reply contains more than 256 characters, including whitespace.
+  The model must return only the requested code.
+- The new verification script checks the APK identity, signing certificate, archive, ad SDK
+  markers, IDE classes and bundled Android resource compilers. It can also check a cold launch.
 
 ## Connect 9Router
 
@@ -113,19 +129,56 @@ in memory for the session.
 
 ## Build and check from source
 
-The Alpha 3 patch applies to `israeldave23/CodeAssist` at
-`45332b6d02407be0eb5ce24406e7aad5e2a1a979` on `dga/pocket-v2-alpha02`.
-From a clean checkout of that commit, run `git am /path/to/DGA-Pocket-IDE-2.0.0-alpha03.patch`.
-Use the Android SDK and JDK setup in the root README.
+The combined Alpha 4 patch contains the Alpha 3 and Alpha 4 commits. Use a clean branch
+based on `45332b6d02407be0eb5ce24406e7aad5e2a1a979` on `israeldave23/CodeAssist`
+(`dga/pocket-v2-alpha02`). If you already have the Alpha 4 branch, skip this step.
+
+```sh
+git am /path/to/DGA-Pocket-IDE-2.0.0-alpha04.patch
+```
+
+Use the SDK and JDK setup in the root README. Put Android Build Tools on PATH.
+Keep the keystore used to sign your own builds outside Git. To install updates over an
+existing build, its package, signing identity and version code must be compatible.
 
 ```sh
 ./gradlew :ide-core:test --tests 'dev.ide.core.agent.Pocket*'
 ./gradlew :agent-ui:desktopTest --tests '*PocketPanelsTest'
 ./gradlew :ide-ui-components:desktopTest --tests '*PocketHistoryUiTest'
+./gradlew :ide-core:test --tests 'dev.ide.core.Android*BuildTest' --tests 'dev.ide.core.AndroidPureKotlinActivityTest'
 ./gradlew :ide-android:assembleProfile -Pcodeassist.r8=false
 python3 tools/verify_ad_free.py app/ide-android/build/outputs/apk/profile/*.apk
 ```
 
-The integration test starts a temporary loopback server, uses synthetic credentials and edits a
-temporary Kotlin file. No personal account is needed. Keep the signing key from your own builds
-for subsequent updates.
+For the distributed APK use the pinned test certificate. To check a build you signed yourself,
+add `--certificate SHA256` with your certificate fingerprint from a trusted copy of your keystore.
+With `--device`, put Android Platform Tools on PATH and choose a dedicated, booted test device.
+The check reinstalls with `adb install -r` and stops the current app process, so save any open
+work first. It never uninstalls an existing package.
+
+```sh
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha04.apk
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha04.apk --device emulator-5554
+```
+
+To check a sample on a disposable emulator, set `POCKET_SAMPLE_APK` to a new absolute file
+path ending in `.apk` before running the mixed Java/Kotlin test. The parent directory must
+exist. The test copies the debug APK once and refuses to replace an existing file. This
+example assumes a clean emulator without `com.example.app`.
+
+```sh
+export POCKET_SAMPLE_APK="$PWD/sample.apk"
+./gradlew :ide-core:test --rerun --tests 'dev.ide.core.AndroidKotlinBuildTest.assemblesAnApkWithKotlinAndJavaInterop'
+adb -s emulator-5554 install "$POCKET_SAMPLE_APK"
+adb -s emulator-5554 shell am start -W -n com.example.app/.MainActivity
+unset POCKET_SAMPLE_APK
+```
+
+The activity should display **hello from kotlin**. The sample uses the IDE build system
+on the host with an installed SDK. The phone uses its own bundled tools.
+
+A passing startup check verifies that the process stayed alive and the IDE was in the
+foreground. Check onboarding, project creation, typing, building, installing and reopening
+on a phone as well. The integration test uses a loopback server, synthetic credentials,
+a temporary Kotlin file and a simulated build result. Live 9Router access and the
+on-device build pipeline need separate verification.

@@ -86,6 +86,19 @@ class PocketToolsTest {
         }
     }
 
+    @Test fun trailingTextCannotHideBeyondTheReplyLimit() {
+        runBlocking {
+            val client = LlmClient { request ->
+                if (request.messages.size == 1) flowOf(call, stop) else {
+                    val result = request.messages.last().content.single() as ContentPart.ToolResultPart
+                    flowOf(LlmStreamEvent.TextDelta(result.content.padEnd(256)),
+                        LlmStreamEvent.TextDelta("unexpected"), LlmStreamEvent.Completed(StopReason.END_TURN))
+                }
+            }
+            assertFailsWith<IllegalStateException> { RouterToolCheck.verify(client, "m") }
+        }
+    }
+
     @Test fun redactsServerErrorsAndPropagatesCancellation() {
         runBlocking {
             for (events in listOf(flowOf(LlmStreamEvent.Failed("secret")), flow { error("secret") })) {

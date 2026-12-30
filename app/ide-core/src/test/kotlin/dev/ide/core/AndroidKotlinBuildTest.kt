@@ -97,6 +97,12 @@ class AndroidKotlinBuildTest {
 
             val apk = AndroidBuildSystem.signedApkPath(store.workspace.projects.single().modules.single(), "debug")
             assertTrue(Files.isRegularFile(apk), "signed APK missing: $apk\n$log")
+            // Optionally retain this exact debug build to exercise the Java -> Kotlin call on an emulator.
+            System.getenv("POCKET_SAMPLE_APK")?.takeIf { it.isNotBlank() }?.let { file ->
+                val target = java.nio.file.Path.of(file)
+                require(target.isAbsolute && target.fileName.toString().endsWith(".apk"))
+                Files.copy(apk, target)
+            }
         }
     }
 

@@ -12,17 +12,24 @@ val ROUTER_VAULT = ServiceKey<RouterVault>("dga.routerVault")
 internal class SavedRouter(val profile: RouterProfile, val key: String)
 
 class RouterVault(private val read: () -> String?, private val write: (String?) -> Unit) {
+    // A second IDE window or a failed write can leave this session behind the store on disk.
+    // Refuse to overwrite another revision or malformed data with a partially loaded list.
+    private var revision = read()
+    private var unreadable = false
     @Volatile private var saved: List<SavedRouter> = load()
 
     private fun load(): List<SavedRouter> {
-        val raw = read() ?: return emptyList()
+        val raw = revision ?: return emptyList()
         return runCatching {
             Json.parseToJsonElement(raw).jsonArray.map { item ->
                 fun value(k: String) = item.jsonObject.getValue(k).jsonPrimitive.content
                 val key = value("key")
                 SavedRouter(RouterProfile(value("id"), value("name"), endpoint(value("url")), value("model"), key.isNotEmpty()), key)
             }
-        }.getOrDefault(emptyList())
+        }.getOrElse {
+            unreadable = true
+            emptyList()
+        }
     }
 
     internal fun list() = saved.map { it.profile }
@@ -38,8 +45,11 @@ class RouterVault(private val read: () -> String?, private val write: (String?) 
                 put("key", r.key)
             }
         }.toString()
+        check(!unreadable) { "Saved profiles could not be read. Restart the IDE and check storage before retrying." }
+        check(read() == revision) { "Profiles changed outside this session. Restart the IDE to reload them." }
         write(raw)
         check(read() == raw) { "Could not save the profile. Check the device keystore and retry." }
+        revision = raw
         saved = newList
     }
 

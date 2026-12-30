@@ -46,7 +46,8 @@ internal object RouterToolCheck {
                     LlmMessage.toolResult(call.id, code),
                 ))
                 val second = collectTurn(client, followUp)
-                check(second.count == 0 && second.stop == StopReason.END_TURN && second.text.toString().trim() == code) {
+                check(second.count == 0 && second.stop == StopReason.END_TURN &&
+                    !second.overflow && second.text.toString().trim() == code) {
                     "Tool call received, but the model did not return the test code. Check tool result support."
                 }
                 true
@@ -60,6 +61,7 @@ internal object RouterToolCheck {
         var call: LlmStreamEvent.ToolCallCompleted? = null
         var stop: StopReason? = null
         val text = StringBuilder()
+        var overflow = false
     }
 
     private suspend fun collectTurn(client: LlmClient, request: LlmRequest): Turn {
@@ -74,8 +76,10 @@ internal object RouterToolCheck {
                         turn.count++
                         turn.call = event
                     }
-                    is LlmStreamEvent.TextDelta -> if (turn.text.length < 256) {
-                        turn.text.append(event.text.take(256 - turn.text.length))
+                    is LlmStreamEvent.TextDelta -> {
+                        val remaining = 256 - turn.text.length
+                        if (event.text.length > remaining) turn.overflow = true
+                        turn.text.append(event.text.take(remaining))
                     }
                     else -> Unit
                 }
