@@ -1,4 +1,4 @@
-# Alpha 09 verification
+# Alpha 10 verification
 
 Use a clean checkout and an Android SDK with platforms 36 and 36.1 and Build Tools
 36.0.0. See [the build guide](docs/pocket-v2.md#build-and-check-from-source) for the
@@ -17,10 +17,12 @@ tests. A downloadable artifact alone does not establish that the test job passed
    The workspace test opens Files, Build and More from the compact bar, checks
    button bounds and uses Android Back after each panel. The Code tools test opens
    More, checks the three pages, opens Recent and uses Back to return to the editor.
+   GitTest initializes a new project repository, stages the files, cancels the first
+   review, reopens it and verifies the local commit summary and clean state.
 
    ```sh
    ./gradlew :ide-android-e2e:connectedProfileAndroidTest -Pcodeassist.r8=false \
-     '-Pandroid.testInstrumentationRunnerArguments.class=dev.ide.android.e2e.AndroidBuildTest#javaAndroidAppBuildsInstallsAndBundles,dev.ide.android.e2e.PocketReviewTest'
+     '-Pandroid.testInstrumentationRunnerArguments.class=dev.ide.android.e2e.AndroidBuildTest#javaAndroidAppBuildsInstallsAndBundles,dev.ide.android.e2e.PocketReviewTest,dev.ide.android.e2e.GitTest'
    ```
 
 3. Manually confirm that the sample activity is visible. Edit its label, save, stop the
@@ -31,6 +33,28 @@ tests. A downloadable artifact alone does not establish that the test job passed
    entries check the remaining count. Repeat on a low-memory device.
 6. For live 9Router testing, use an approved test endpoint and profile. Check both the
    model and tool responses. Never record credentials or private prompts in reports.
+
+## Git and GitHub
+
+```sh
+./gradlew :vcs-impl:test :vcs-ui:desktopTest --tests '*PocketGitReviewTest'
+./gradlew :ide-core:test --tests 'dev.ide.core.PocketGitBackendTest' --tests 'dev.ide.core.backend.Vcs*' --tests 'dev.ide.core.VcsUiContributionTest' --tests 'dev.ide.core.agent.PocketIntegrationTest'
+```
+
+- Test init, branches, conflicts, delete resolutions, stashes, history, diffs,
+  cloning, fetch, pull, push and rejection using temporary repositories. After
+  restaging a path, check that an old confirmation cannot create a commit.
+- Verify that the account store and GitHub client tests use fixtures. The loopback
+  title test checks the actual payload, changed model refusal and multiline output.
+  Keep live sign-in and real provider results separate from fixture results.
+- Examine the five phone renders for the commit, missing identity, enlarged text,
+  incoming changes and blocked pull. Confirm the blank form cannot write a commit.
+- On a disposable branch, amend a local commit, compare the new ID, then test
+  a dirty pull. Stage two conflicts with one marker still present and confirm
+  neither file is marked resolved. Check a resolved merge and its parents.
+- For a live test, use an authorized sandbox repository. Verify sign-in, clone,
+  branch creation, fetch, push, pull, a rejected push and account removal without
+  publishing tokens or private repository data. Repeat with TalkBack and a keyboard.
 
 ## Code tools
 

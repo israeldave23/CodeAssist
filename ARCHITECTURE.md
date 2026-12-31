@@ -87,3 +87,31 @@ the draft. The editor session continues to own the actual text.
   `LocalRename.applyTo` replaces the ranges from highest to lowest inside a single
   editor batch. The caret follows the selected reference. Normal dirty tracking,
   saving, Undo and Redo stay in the editor. No project-wide write or AI call runs.
+
+## Local Git review in Alpha 10
+
+`GitPanel` uses the local `PocketGit` extension on `VcsBackend`. The regular
+`VcsService` and remote IDE protocol remain compatible. The host creates a
+short-lived `GitReview` with the displayed status, author and target. Its callbacks
+can read a selected staged diff or execute the reviewed action. Credentials remain
+in the backend. The user can supply a missing Git identity for this commit only.
+
+The existing repository mutex covers the comparison and command. The JGit revision
+contains the working tree, full branch, HEAD, operation, merge parents and ordered
+index entries with their paths, stages, modes and object IDs. A changed blob on a
+previously staged path invalidates the review. Unstaged edits are excluded from the
+commit. Reviewed push and pull also compare the remote, configured URLs and target
+branch. Pull checks for a clean working tree again. Push uses a non-force refspec.
+Other Git processes are outside this mutex.
+
+Both Stage and Mark resolved validate selected unmerged index entries before the
+first Git add or removal. A stream scan checks standard and diff3 marker lines
+without buffering a whole file. Deletions are valid resolutions. Early NUL bytes
+indicate binary content and symlinks are excluded from the text scan.
+
+Offline titles use only local metadata. For the optional model draft, `PocketActions`
+builds a bounded list of staged paths and change types. `AgentBackend` validates the
+selected configuration again and sends that list with a fixed title instruction
+through the one-shot client. There is no chat history, file body, project memory
+or tool access in the request. A response has to finish within 45 seconds and yield
+one plain line of at most 100 characters. Only an explicit tap changes the draft.

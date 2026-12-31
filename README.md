@@ -1,9 +1,15 @@
 # DGA Pocket IDE 2
 
 This personal Android build is based on [CodeAssist](https://github.com/tyron12233/CodeAssist)
-3.58.1. **DGA Pocket IDE Alpha 9** (2.0.0-alpha09, code 161) uses
-`com.dga.pocketide.alpha09`. It can be installed alongside Alpha 8. Keep your existing
+3.58.1. **DGA Pocket IDE Alpha 10** (2.0.0-alpha10, code 162) uses
+`com.dga.pocketide.alpha10`. It can be installed alongside Alpha 9. Keep your existing
 installation while you export and verify copies of your projects.
+
+Open **Source**, stage the files you want and tap **Review commit**. Check the
+branch, inspect a staged diff and write a message. **Suggest offline** works without
+an account. **Commit locally** saves the commit on this device. Choose **Push**
+separately to send commits to the displayed remote branch. See the
+[Git walkthrough](docs/pocket-v2.md#review-and-sync-git-changes).
 
 Open a text file and tap **More → Code tools**. Type a symbol name, a line number
 or `12:3` to jump to line 12, column 3. Use **Recent** to retrace a jump. To rename a

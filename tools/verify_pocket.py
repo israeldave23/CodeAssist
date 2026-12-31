@@ -10,7 +10,7 @@ import zipfile
 from verify_ad_free import verify
 
 PACKAGE = "com.dga.pocketide.alpha10"
-CERTIFICATE = "ad578e97107d03b75d12b07257f6a81b800bbaaeee435f25a8cfdcdb65179446"
+CERTIFICATE = "3cf7f217414ee09d8f11172277c903adda8349eb95f2d511f4259300afce7a4c"
 
 
 def run(*args, timeout=180):

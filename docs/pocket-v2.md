@@ -1,13 +1,69 @@
-# DGA Pocket IDE 2.0.0-alpha09 for Android
+# DGA Pocket IDE 2.0.0-alpha10 for Android
 
-Alpha 9 uses Android 8.0 or later, version code 161 and package
-`com.dga.pocketide.alpha09`. It is based on CodeAssist 3.58.1.
+Alpha 10 uses Android 8.0 or later, version code 162 and package
+`com.dga.pocketide.alpha10`. It is based on CodeAssist 3.58.1.
 
 ## Before installing
 
-Install the new test APK alongside Alpha 8. Each version has separate app storage and
+Install the new test APK alongside Alpha 9. Each version has separate app storage and
 provider settings. Leave the previous installation intact until you have exported and tested
 a copy of each project. The test certificate in the linked build belongs to that run alone.
+
+## Review and sync Git changes
+
+Open the project, save your edits and tap **Source** on the bottom bar. On a wide
+screen, choose **Git** on the side rail. Enable the version-control plugin if the
+entry is missing. Start with a disposable copy when learning the workflow.
+
+1. Choose **Create repository** for an existing folder. To start from a remote,
+   choose **Clone a repository** and supply its URL and destination folder.
+   Open **GitHub** for accounts and private repository access. Device sign-in
+   depends on the build's GitHub client configuration. Keep access tokens out of URLs.
+2. Check the branch at the top. The branches screen lets you create or switch
+   branches. Tap a changed file to review its diff. Stage selected files, or use
+   **Stage all** only after checking the list for keys, local settings and outputs.
+3. Choose **Review commit**. Check the staged and unstaged counts. Scroll down and
+   tap each staged file for a preview of the saved changes. The comparison uses
+   the Git index. Further edits need to be saved and staged again to be included.
+4. Enter a message. If your Git identity is missing, enter a name and email for
+   this commit. These become part of Git history. To keep defaults, use **Accounts**.
+5. Tap **Commit locally**. Confirm the new summary in **History**. This step works
+   offline. **Cancel** keeps the message for this project while the app stays open.
+
+If you see **Review amend**, you can change the last local commit's message with
+no new files staged. With staged files, select **Amend** in the review to include
+them in the replacement commit. Amending changes the ID and retains the original
+author. Avoid amending commits other people already use.
+
+### Draft a title
+
+Leave the first line blank and choose **Suggest offline** to insert a title based
+on the staged filenames. Edit that title before committing.
+
+With a configured AI provider, **Preview AI request** shows the destination, change
+types and relative paths. Look for sensitive names. **Send to model** sends the
+previewed list with a fixed writing instruction. File contents, diffs, your draft,
+project notes and chat history stay out of the request. **Use title** or **Replace
+title** inserts the suggestion while retaining the remaining lines. You still
+control the final wording and the commit.
+
+### Fetch, pull and push
+
+Use **Fetch** to update remote information without merging. Counts describe the
+last known state. With no remote, **Connect to GitHub** opens setup. Publishing
+creates a repository and can send your commits, so check the account and visibility.
+
+| Action | Check before confirming |
+| --- | --- |
+| Pull | Save, commit or stash pending work. The remote branch on the left will be integrated into the local branch on the right. |
+| Push | Check the destination on the right. Push uses the local branch name, even when the upstream has a different name. Only commits are sent. |
+| Rejected push | Keep the local commit. Fetch, inspect History, integrate incoming changes, resolve any conflicts and retry Push. |
+
+If a review expires, refresh Source, check the branch and staged diffs and open a
+new review. If a merge conflicts, edit and save each affected file, remove remaining
+markers, then use **Mark resolved**. A remaining standard marker in a selected
+conflicted file stops the group before staging. Check the staged result, build and
+commit the resolution. Verify binary files and intentionally deleted files separately.
 
 ## Navigate the mobile workspace
 
@@ -99,7 +155,7 @@ of underscores alone. Reserved words and names already in the file are blocked.
 ## Move your work from an earlier alpha
 
 1. Leave the old app installed. Save your edits and export a copy of each project.
-2. Import a copy into Alpha 9. Check the files and build it before relying on the copy.
+2. Import a copy into Alpha 10. Check the files and build it before relying on the copy.
 3. Use **Copy handoff** in the old version and follow the import steps below for each project's notes.
 4. Recreate provider profiles separately. Saved keys and Auto-Fix history stay in the old app.
 
@@ -296,6 +352,8 @@ existing build, its package, signing identity and version code must be compatibl
 
 ```sh
 ./gradlew :ide-core:test --tests 'dev.ide.core.agent.Pocket*' --tests 'dev.ide.core.PocketRunTest' --tests 'dev.ide.core.PocketCodeEngineTest'
+./gradlew :ide-core:test --tests 'dev.ide.core.PocketGitBackendTest' --tests 'dev.ide.core.backend.Vcs*' --tests 'dev.ide.core.VcsUiContributionTest'
+./gradlew :vcs-impl:test :vcs-ui:desktopTest --tests '*PocketGitReviewTest'
 ./gradlew :agent-ui:desktopTest --tests '*PocketPanelsTest'
 ./gradlew :ide-ui-components:desktopTest --tests '*PocketHistoryUiTest' --tests '*PocketComparisonTest'
 ./gradlew :ide-ui-screens:desktopTest --tests '*PocketWorkspaceTest' --tests '*PocketCodeToolsTest'
@@ -304,15 +362,15 @@ existing build, its package, signing identity and version code must be compatibl
 python3 tools/verify_ad_free.py app/ide-android/build/outputs/apk/profile/*.apk
 ```
 
-The commands below use the certificate for the Alpha 9 APK listed in PROJECT_STATUS.md.
+The commands below use the certificate for the Alpha 10 APK listed in PROJECT_STATUS.md.
 For your own build, replace the fingerprint with the SHA-256 digest from your trusted signing key.
 With `--device`, put Android Platform Tools on PATH and choose a dedicated, booted test device.
 The check reinstalls with `adb install -r` and stops the current app process, so save any open
 work first. It never uninstalls an existing package.
 
 ```sh
-python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha09.apk --certificate ad578e97107d03b75d12b07257f6a81b800bbaaeee435f25a8cfdcdb65179446
-python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha09.apk --certificate ad578e97107d03b75d12b07257f6a81b800bbaaeee435f25a8cfdcdb65179446 --device emulator-5554
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha10.apk --certificate 3cf7f217414ee09d8f11172277c903adda8349eb95f2d511f4259300afce7a4c
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha10.apk --certificate 3cf7f217414ee09d8f11172277c903adda8349eb95f2d511f4259300afce7a4c --device emulator-5554
 ```
 
 To check a sample on a disposable emulator, set `POCKET_SAMPLE_APK` to a new absolute file

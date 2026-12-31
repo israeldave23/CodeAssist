@@ -1,5 +1,19 @@
 # Pocket IDE changes
 
+## 2.0.0-alpha10 (162)
+
+- Added a Source review with the current branch, staged paths, expandable diffs,
+  a commit message, one-time identity fields and an explicit amend warning.
+- Local commits and sync have separate confirmations. Push shows its same-name
+  target and warns when tracking a different branch. Pull requires a clean tree.
+- Recheck the exact staged content before committing. Refuse unresolved markers
+  in conflicted files before adding any path in the requested group.
+- Suggest a title offline, or preview staged paths and change types for an optional
+  model request. Inserting a suggestion preserves the message body.
+- Extended CI to include real JGit repositories, GitHub client and account tests,
+  Source previews and an Android repository, stage, cancel and commit flow.
+- The APK uses `com.dga.pocketide.alpha10` and a separate test key.
+
 ## 2.0.0-alpha09 (161)
 
 - Added **More → Code tools** for phones. Search declarations in the current

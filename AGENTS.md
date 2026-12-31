@@ -27,3 +27,11 @@ For Code tools, keep navigation on the live editor document. Require resolved lo
 references and a current editable tab before applying a reviewed rename. Run the two
 language-service fixtures, the editor and UI checks and the Android Code tools test
 listed in TESTING.md. Verify one-step Undo and Redo and inspect the large-text preview.
+
+For Source, keep the local commit and network sync confirmations separate. Recheck
+the root, branch, HEAD, index and selected remote before applying an approval. Keep
+commit-title requests opt-in and limited to previewed staged paths and change types.
+Use disposable repositories and loopback fixtures for automated tests. Include the
+VCS engine, account store, backend, panel and Android Git flow in TESTING.md.
+Inspect the 320 dp Git preview at double text size with the actual application
+theme. The heading and Cancel action must remain usable together.

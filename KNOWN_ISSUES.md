@@ -1,8 +1,26 @@
-# Alpha 09 limitations
+# Alpha 10 limitations
 
 - This preview uses a separate package and a disposable test certificate. Import a
   project copy and configure provider profiles in the new installation. Private history
   and keys stay in the original app. A future in-place update requires signing continuity.
+- Git review is for the local Android backend. Remote IDE sessions retain the
+  original controls. The new review uses English labels. Cancel preserves the
+  message for the working copy in this process. Restarting can lose that draft.
+- Review uses the saved Git index. Unsaved editor text and unstaged changes stay
+  outside the commit. An external Git client can still change files while a command
+  is running. Avoid simultaneous operations. Expanded diffs show up to 6,000 characters.
+- The conflict guard checks unmerged files for standard markers at column zero.
+  Literal markers such as a line of seven equals signs can also trip the guard.
+  Inspect binary files, nonstandard marker widths and manually edited resolutions.
+- The sync summary uses the last fetch. Check the remote configuration separately,
+  especially on a fork. Push uses the local branch name. Pull uses its upstream
+  when configured. A dirty tree blocks reviewed pull, including untracked files.
+  Initial GitHub publication remains a separate action that can upload commits.
+- AI draft previews support up to 40 staged paths and 2,400 characters, with no
+  control or formatting characters. Filenames alone can reveal sensitive details.
+  The provider can only infer intent from names and change types. Review the wording.
+- Live phone sign-in, private HTTPS clone, GitHub publication, network push and
+  pull, real model responses and physical-device behavior still need field testing.
 - The Code tools sheet is on the compact layout. Wide layouts retain the existing
   menus and shortcuts. The new sheet uses English labels.
 - Code tools skips outline and usage analysis above 300,000 UTF-16 units. Jumps
