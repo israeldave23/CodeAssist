@@ -50,4 +50,25 @@ class PocketReviewTest : E2eTest() {
         open("Build", "Problems")
         open("More", "Notifications")
     }
+
+    @Test fun openCodeToolsAndInspectRecentLocations() {
+        createProject("Kotlin Console App", uniqueName("Navigate"))
+        poll(45_000, 3000) {
+            if (findNow("Code tools") != null) true else {
+                Interruptions.dismissAll(this)
+                device.findObjects(By.desc("More")).maxByOrNull { it.visibleBounds.bottom }
+                    ?.takeIf { it.visibleBounds.centerY() > device.displayHeight / 2 }?.let { clickObject(it) }
+                null
+            }
+        } ?: failWithScreen("Code tools entry unavailable")
+        click("Code tools")
+        await("Outline")
+        await("Usages")
+        click("Recent")
+        await("Last edit")
+        device.pressBack()
+        poll(15_000) { true.takeIf { findNow("Close code tools") == null && findNow("Last edit") == null } }
+            ?: failWithScreen("Back did not dismiss Code tools")
+        await("Build")
+    }
 }

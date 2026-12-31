@@ -568,14 +568,14 @@ android {
 
     defaultConfig {
         // Give this personal build its own storage and signing identity.
-        applicationId = "com.dga.pocketide.alpha08"
+        applicationId = "com.dga.pocketide.alpha09"
         // The real engine (project-model-impl/lang-jdt/...) leans on java.nio.file (Path/Files/walk),
         // which is API 26+. Targeting 26 keeps it native and avoids core-library desugaring complexity.
         minSdk = 26
         targetSdk = 36
         // versionCode must exceed the last published release (the previous-codebase app reached ~29).
-        versionCode = 160
-        versionName = "2.0.0-alpha08"
+        versionCode = 161
+        versionName = "2.0.0-alpha09"
         // connectedAndroidTest harness (the on-device Kotlin-compiler discovery spike).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

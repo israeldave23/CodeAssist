@@ -52,7 +52,7 @@ jobs:
         env:
           SNAPSHOT_DIR: ${{ runner.temp }}/pocket-screens
         run: |
-          ./gradlew --continue --max-workers=3 :ide-core:test --tests 'dev.ide.core.agent.Pocket*' --tests 'dev.ide.core.PocketRunTest' --tests 'dev.ide.core.Android*BuildTest' --tests 'dev.ide.core.AndroidPureKotlinActivityTest' :agent-ui:desktopTest --tests '*PocketPanelsTest' :ide-ui-components:desktopTest --tests '*PocketHistoryUiTest' --tests '*PocketComparisonTest' :ide-ui-screens:desktopTest --tests '*PocketWorkspaceTest'
+          ./gradlew --continue --max-workers=3 :ide-core:test --tests 'dev.ide.core.agent.Pocket*' --tests 'dev.ide.core.PocketRunTest' --tests 'dev.ide.core.PocketCodeEngineTest' --tests 'dev.ide.core.Android*BuildTest' --tests 'dev.ide.core.AndroidPureKotlinActivityTest' :agent-ui:desktopTest --tests '*PocketPanelsTest' :ide-ui-components:desktopTest --tests '*PocketHistoryUiTest' --tests '*PocketComparisonTest' :ide-ui-screens:desktopTest --tests '*PocketWorkspaceTest' --tests '*PocketCodeToolsTest'
 
       - name: Save test reports and UI previews
         if: always() && !cancelled()
@@ -70,7 +70,7 @@ jobs:
       - name: Enable emulator acceleration
         if: always() && !cancelled() && steps.apk.outcome == 'success'
         run: sudo chmod 666 /dev/kvm
-      - name: Verify mobile workspace, Java Run and multi-file picker on Android
+      - name: Verify code tools, workspace, Java Run and multi-file picker on Android
         if: always() && !cancelled() && steps.apk.outcome == 'success'
         uses: reactivecircus/android-emulator-runner@v2
         with:

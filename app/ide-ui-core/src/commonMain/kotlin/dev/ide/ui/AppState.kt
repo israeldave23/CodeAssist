@@ -1251,6 +1251,14 @@ class IdeUiState(
     /** A jump is about to leave the current place: remember it for Navigate Back. */
     private fun recordPlace() = navHistory.record(currentPlace())
 
+    /** A position in the current buffer, including unsaved changes. Do not reopen the file from disk. */
+    fun jumpInEditor(tab: OpenFile, offset: Int): Boolean {
+        if (active !== tab || offset !in 0..tab.session.doc.length) return false
+        if (tab.session.selection.start != offset) recordPlace()
+        tab.session.setCaret(offset)
+        return true
+    }
+
     /** Activate tab [index] as the user's choice (a tab click, the switcher, Go to tab N), which Back returns from. */
     fun selectTab(index: Int) {
         if (index !in openFiles.indices || index == activeIndex) return
@@ -1361,7 +1369,7 @@ class IdeUiState(
         val name = path.substringAfterLast('/').substringAfterLast('\\')
         scope.launch {
             openSuspend(path, name)
-            active?.session?.setCaret(offset) // setCaret coerces into the buffer
+            active?.takeIf { it.path == inProjectSpelling(path) }?.session?.setCaret(offset)
         }
     }
 

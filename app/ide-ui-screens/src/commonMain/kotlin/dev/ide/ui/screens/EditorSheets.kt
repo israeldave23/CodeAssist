@@ -157,6 +157,7 @@ internal fun DestinationSheets(
     // Outlives the sheet: a plugin row closes the sheet as it runs, and a scope inside it would cancel the run.
     val actionScope = rememberCoroutineScope()
     val navigator = LocalPluginNavigator.current
+    var tools by remember(state, state.backend.project.rootPath) { mutableStateOf(false) }
     BottomSheet(visible = state.moreOpen, onDismiss = { state.moreOpen = false }, heightFraction = 0.70f) {
         // The rows are UI-side actions resolved from the registry; the host bridges them to the app's
         // navigation callbacks. Adding a row is a registration (see BuiltInUiActions), not an edit here.
@@ -171,7 +172,7 @@ internal fun DestinationSheets(
         val placed = rememberPlacedActions(state, UiActionPlaces.MORE_MENU, activePath, refreshKey = state.moreOpen)
         MoreSheetContent(
             host = moreHost,
-            workspace = { WorkspaceShortcuts(state) },
+            workspace = { WorkspaceShortcuts(state) { state.moreOpen = false; tools = true } },
             placedActions = placed,
             onPlacedAction = { id ->
                 state.moreOpen = false
@@ -186,6 +187,7 @@ internal fun DestinationSheets(
             },
         )
     }
+    if (tools) CodeToolsSheet(state) { tools = false }
     // The phone's Logs viewer: opened from the More menu or the palette; a tall sheet so a stack trace has room.
     BottomSheet(
         visible = logsAsSheet && state.logsOpen,
@@ -268,10 +270,11 @@ private fun MoreRow(
 
 /** Operate on the live tab, not a fresh copy of its file. An open tab can contain unsaved text. */
 @Composable
-private fun WorkspaceShortcuts(state: IdeUiState) {
+private fun WorkspaceShortcuts(state: IdeUiState, onCodeTools: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     var expanded by remember(state, state.moreOpen) { mutableStateOf(false) }
+    MoreRow(CaIcons.code, "Code tools", "", onClick = onCodeTools)
     MoreRow(CaIcons.search, stringResource(Res.string.edview_action_go_to_file), "") {
         state.moreOpen = false
         state.paletteFilter = PaletteFilter.Files.name
