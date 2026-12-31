@@ -26,6 +26,106 @@ class GitRepositoryTest {
 
     private val author = VcsAuthor("Test User", "test@example.com")
 
+    @Test
+    fun `two working copies fetch and pull while a rejected push leaves both histories intact`() {
+        withTempDir("remote") { dir ->
+            val url = bareRemote(dir).toUri().toString()
+            val config = dir.resolve("config")
+            repo(dir, config).use { first ->
+                fun change(git: VcsRepository, message: String) {
+                    write(git.root, "README.md", message + "\n")
+                    git.stage(listOf("README.md"))
+                    git.commit(message)
+                }
+                change(first, "initial")
+                first.addRemote("origin", url)
+                assertTrue(first.push().ok)
+                GitProvider(config).clone(url, dir.resolve("second"), branch = "main").use { second ->
+                    second.setIdentity(author)
+                    assertEquals("initial", second.status().head?.summary)
+                    change(first, "upstream")
+                    assertTrue(first.push().ok)
+                    assertTrue(second.fetch().ok)
+                    assertEquals(1, second.status().tracking.behind)
+                    assertTrue(second.pull().ok)
+                    assertEquals("upstream", second.status().head?.summary)
+                    change(first, "remote edit")
+                    assertTrue(first.push().ok)
+                    change(second, "local edit")
+                    assertFalse(second.push().ok)
+                    assertEquals("local edit", second.status().head?.summary)
+                    assertTrue(first.fetch().ok)
+                    assertEquals(0, first.status().tracking.behind)
+                    assertEquals("remote edit", first.status().head?.summary)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `review follows staged content and branch even for an unchanged path list`() {
+        withTempDir("review") { dir ->
+            repo(dir, dir.resolve("config")).use { git ->
+                write(git.root, "a.txt", "first")
+                git.stage(listOf("a.txt"))
+                val before = assertNotNull(git.reviewState())
+                write(git.root, "a.txt", "second")
+                assertEquals(before, git.reviewState(), "unstaged work is excluded")
+                val paths = git.status().staged
+                git.stage(listOf("a.txt"))
+                assertEquals(paths, git.status().staged)
+                assertFalse(before == git.reviewState())
+                git.commit("first commit")
+                val committed = git.reviewState()
+                git.createBranch("other", checkout = true)
+                assertFalse(committed == git.reviewState())
+                val branch = git.reviewState()
+                git.commit("amended", amend = true)
+                assertFalse(branch == git.reviewState())
+            }
+        }
+    }
+
+    @Test
+    fun `bulk conflict resolution refuses markers before staging any path`() {
+        withTempDir("conflicts") { dir ->
+            repo(dir, dir.resolve("config")).use { git ->
+                val files = listOf("src/a.txt", "src/b.txt")
+                fun save(value: String) {
+                    files.forEach { write(git.root, it, value + "\n") }
+                    git.stage(files)
+                    git.commit(value)
+                }
+                save("base")
+                git.createBranch("feature", checkout = true)
+                save("theirs")
+                git.checkout("main")
+                save("ours")
+                assertEquals(VcsMergeResult.Status.CONFLICTS, git.merge("feature").status)
+                write(git.root, files.first(), "resolved\n")
+                val error = assertFailsWith<VcsException> { git.markResolved(files) }
+                assertContains(error.message.orEmpty(), "src/b.txt")
+                assertFailsWith<VcsException> { git.stage(listOf("src")) }
+                assertEquals(2, git.status().conflicted.size)
+                write(git.root, files.last(), "resolved\n")
+                git.markResolved(files)
+                assertTrue(git.status().conflicted.isEmpty())
+                git.commit("resolve both files")
+                assertTrue(git.status().clean)
+            }
+        }
+    }
+
+    @Test
+    fun `recognize incomplete diff3 and CRLF markers without rejecting inline text or binary data`() {
+        for (marker in listOf("<<<<<<< HEAD", "||||||| base", "=======", ">>>>>>> topic", ">>>>>>>>")) {
+            assertTrue(containsConflictMarker(("line\r\n" + marker).byteInputStream()))
+        }
+        assertFalse(containsConflictMarker("literal <<<<<<< HEAD\n======\n".byteInputStream()))
+        assertFalse(containsConflictMarker("<<<<<<< HEAD\n\u0000".byteInputStream()))
+    }
+
+
     /** Open a fresh repository in [dir], with an identity configured so commits work. */
     private fun repo(dir: Path, configDir: Path): VcsRepository {
         val provider = GitProvider(configDir)

@@ -67,6 +67,7 @@ fun FixLog.group(entry: FixEntry): List<FixEntry> =
     if (entry.batchId == null) listOf(entry) else entries.filter { it.batchId == entry.batchId }
 
 interface PocketTools {
+    fun prepareCommitTitle(files: List<UiVcsChange>): CommitTitleRequest? = null
     suspend fun sourceCatalog(): SourceCatalog
     suspend fun prepareEdits(goal: String, paths: List<String>, includeGuide: Boolean): EditRequest
     suspend fun proposeEdits(id: String): List<SourceChange>

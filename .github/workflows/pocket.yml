@@ -52,7 +52,7 @@ jobs:
         env:
           SNAPSHOT_DIR: ${{ runner.temp }}/pocket-screens
         run: |
-          ./gradlew --continue --max-workers=3 :ide-core:test --tests 'dev.ide.core.agent.Pocket*' --tests 'dev.ide.core.PocketRunTest' --tests 'dev.ide.core.PocketCodeEngineTest' --tests 'dev.ide.core.Android*BuildTest' --tests 'dev.ide.core.AndroidPureKotlinActivityTest' :agent-ui:desktopTest --tests '*PocketPanelsTest' :ide-ui-components:desktopTest --tests '*PocketHistoryUiTest' --tests '*PocketComparisonTest' :ide-ui-screens:desktopTest --tests '*PocketWorkspaceTest' --tests '*PocketCodeToolsTest'
+          ./gradlew --continue --max-workers=3 :ide-core:test --tests 'dev.ide.core.agent.Pocket*' --tests 'dev.ide.core.PocketRunTest' --tests 'dev.ide.core.PocketCodeEngineTest' --tests 'dev.ide.core.PocketGitBackendTest' --tests 'dev.ide.core.VcsUiContributionTest' --tests 'dev.ide.core.backend.Vcs*' --tests 'dev.ide.core.Android*BuildTest' --tests 'dev.ide.core.AndroidPureKotlinActivityTest' :agent-ui:desktopTest --tests '*PocketPanelsTest' :ide-ui-components:desktopTest --tests '*PocketHistoryUiTest' --tests '*PocketComparisonTest' :ide-ui-screens:desktopTest --tests '*PocketWorkspaceTest' --tests '*PocketCodeToolsTest' :vcs-impl:test :vcs-ui:desktopTest --tests '*PocketGitReviewTest'
 
       - name: Save test reports and UI previews
         if: always() && !cancelled()
@@ -63,6 +63,9 @@ jobs:
             ${{ runner.temp }}/pocket-screens/*.png
             app/ide-core/build/test-results/test/TEST-*Pocket*.xml
             app/ide-core/build/test-results/test/TEST-*Android*.xml
+            app/ide-core/build/test-results/test/TEST-*Vcs*.xml
+            services/vcs-impl/build/test-results/test/TEST-*.xml
+            services/vcs-ui/build/test-results/desktopTest/TEST-*Pocket*.xml
             services/agent-ui/build/test-results/desktopTest/TEST-*Pocket*.xml
             app/ide-ui-components/build/test-results/desktopTest/TEST-*Pocket*.xml
             app/ide-ui-screens/build/test-results/desktopTest/TEST-*Pocket*.xml
@@ -70,7 +73,7 @@ jobs:
       - name: Enable emulator acceleration
         if: always() && !cancelled() && steps.apk.outcome == 'success'
         run: sudo chmod 666 /dev/kvm
-      - name: Verify code tools, workspace, Java Run and multi-file picker on Android
+      - name: Verify Git, code tools, workspace, Java Run and multi-file picker on Android
         if: always() && !cancelled() && steps.apk.outcome == 'success'
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -78,7 +81,7 @@ jobs:
           arch: x86_64
           ram-size: 3072M
           disk-size: 4096M
-          script: ./gradlew :ide-android-e2e:connectedProfileAndroidTest -Pcodeassist.r8=false --max-workers=2 '-Pandroid.testInstrumentationRunnerArguments.class=dev.ide.android.e2e.AndroidBuildTest#javaAndroidAppBuildsInstallsAndBundles,dev.ide.android.e2e.PocketReviewTest'
+          script: ./gradlew :ide-android-e2e:connectedProfileAndroidTest -Pcodeassist.r8=false --max-workers=2 '-Pandroid.testInstrumentationRunnerArguments.class=dev.ide.android.e2e.AndroidBuildTest#javaAndroidAppBuildsInstallsAndBundles,dev.ide.android.e2e.PocketReviewTest,dev.ide.android.e2e.GitTest'
       - name: Save emulator test results
         if: always() && !cancelled() && steps.apk.outcome == 'success'
         uses: actions/upload-artifact@v4

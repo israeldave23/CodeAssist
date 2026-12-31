@@ -226,9 +226,12 @@ internal class GitRepository(
 
     // ---- working tree --------------------------------------------------------------------------
 
+    override fun reviewState(): Any = repo.reviewRevision()
+
     override fun stage(paths: List<String>) = guard(msg(VcsMessage.STAGE_FAILED)) {
         if (paths.isEmpty()) return@guard
-        val (present, gone) = paths.partition { Files.exists(root.resolve(it)) }
+        repo.checkResolutions(paths)
+        val (present, gone) = paths.partition { Files.exists(root.resolve(it), java.nio.file.LinkOption.NOFOLLOW_LINKS) }
         if (present.isNotEmpty()) {
             val add = git.add()
             present.forEach { add.addFilepattern(it) }
@@ -278,20 +281,7 @@ internal class GitRepository(
     }
 
     override fun markResolved(paths: List<String>) = guard(msg(VcsMessage.RESOLVE_FAILED)) {
-        if (paths.isEmpty()) return@guard
-        // Deleting the file is a valid resolution (the usual one for a modify/delete conflict), but `add` keeps
-        // the conflict stages of a path that is gone, so a deleted path is recorded as a removal instead.
-        val (gone, present) = paths.partition { !Files.exists(root.resolve(it)) }
-        if (present.isNotEmpty()) {
-            val add = git.add()
-            present.forEach { add.addFilepattern(it) }
-            add.call()
-        }
-        if (gone.isNotEmpty()) {
-            val rm = git.rm().setCached(true)
-            gone.forEach { rm.addFilepattern(it) }
-            rm.call()
-        }
+        stage(paths)
     }
 
     // ---- history -------------------------------------------------------------------------------

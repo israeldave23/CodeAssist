@@ -1,5 +1,8 @@
 package dev.ide.core.backend
 
+import dev.ide.ui.backend.GitAction
+import dev.ide.ui.backend.GitReview
+import dev.ide.ui.backend.PocketGit
 import dev.ide.ui.backend.UiFeatures
 import dev.ide.core.BackendContext
 import dev.ide.core.plugins.VcsPlugin
@@ -75,7 +78,7 @@ import java.nio.file.Path
  * Repository access is serialized behind one mutex: JGit's commands are not safe for concurrent use on the
  * same repository, and the UI can easily fire a refresh while a push is still in flight.
  */
-internal class VcsBackend(private val ctx: BackendContext) : VcsService {
+internal class VcsBackend(private val ctx: BackendContext) : VcsService, PocketGit {
 
     private val log = Log.logger("ide.vcs")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -212,6 +215,67 @@ internal class VcsBackend(private val ctx: BackendContext) : VcsService {
         ok(VcsMessage.COMMITTED, commit.shortId)
     }
 
+    /** Bind confirmation to this repository and exact index, including same-name restages. */
+    override suspend fun review(action: GitAction): GitReview? = read { repo ->
+        val revision = repo.reviewState() ?: return@read null
+        val state = repo.status().toUi(repo.root.toString())
+        val author = configuredIdentity() ?: repo.identity()
+        val remote = if (action == GitAction.Commit) null else {
+            val name = syncRemote(repo)
+            repo.remotes().single { it.name == name }
+        }
+        fun target(current: VcsRepository): String {
+            if (remote == null) return ""
+            val upstream = current.branches(false).firstOrNull { it.current }?.upstream
+            return if (action == GitAction.Pull && upstream != null) upstream else "${remote.name}/${state.branch}"
+        }
+        val destination = target(repo)
+        val stale = "The branch, staged files or destination changed. Review again."
+        fun validate(current: VcsRepository) {
+            if (current.reviewState() != revision || current.root != repo.root) throw VcsException(stale)
+            if (remote != null && (current.remotes().none { it == remote } ||
+                    syncRemote(current) != remote.name || target(current) != destination)) throw VcsException(stale)
+        }
+        validate(repo)
+        GitReview(action, state, UiVcsIdentity(author?.name.orEmpty(), author?.email.orEmpty()),
+            destination, diff = { path ->
+                read preview@{ current ->
+                    validate(current)
+                    if (state.staged.none { it.path == path }) return@preview null
+                    val diff = current.diff(path, staged = true)
+                    UiVcsDiff(diff.path, diff.text, diff.binary, diff.insertions, diff.deletions)
+                }
+            }, confirm = { message, amend, identity ->
+                when (action) {
+                    GitAction.Commit -> command {
+                        val commit = withRepository { current ->
+                            validate(current)
+                            if (!identity.configured) throw VcsException(VcsText.of(VcsMessage.IDENTITY_REQUIRED))
+                            if (state.conflicted.isNotEmpty()) throw VcsException("Resolve conflicts before committing.")
+                            if (amend && (state.unborn || state.operation != UiVcsStatus.OP_NONE))
+                                throw VcsException("Amend is unavailable during this operation.")
+                            if (!amend && state.staged.isEmpty() && state.operation != UiVcsStatus.OP_MERGE)
+                                throw VcsException("Stage files first.")
+                            current.commit(message, VcsAuthor(identity.name.trim(), identity.email.trim()), amend)
+                        }
+                        ctx.countFeature(UiFeatures.GIT_COMMIT)
+                        ok(VcsMessage.COMMITTED, commit.shortId)
+                    }
+                    GitAction.Pull -> pullChecked { current ->
+                        validate(current)
+                        val now = current.status()
+                        if (!now.clean || now.detached || state.operation != UiVcsStatus.OP_NONE)
+                            throw VcsException("Switch to a clean branch before pulling. Commit or stash changes first.")
+                    }
+                    GitAction.Push -> pushChecked(false) { current ->
+                        validate(current)
+                        if (state.detached || state.unborn || state.operation != UiVcsStatus.OP_NONE)
+                            throw VcsException("Finish the Git operation and select a branch with commits before pushing.")
+                    }
+                }
+            })
+    }
+
     override suspend fun addDefaultIgnores(): UiVcsResult = command {
         withRepository { it.ignore(DEFAULT_IGNORES) }
         ctx.bumpFileSystemEpoch()
@@ -338,9 +402,12 @@ internal class VcsBackend(private val ctx: BackendContext) : VcsService {
         }
     }
 
-    override suspend fun pull(): UiVcsResult = busy(VcsMessage.ACTIVITY_PULLING) {
+    override suspend fun pull(): UiVcsResult = pullChecked() {}
+
+    private suspend fun pullChecked(validate: (VcsRepository) -> Unit): UiVcsResult = busy(VcsMessage.ACTIVITY_PULLING) {
         command {
             val sync = withRepository { repo ->
+                validate(repo)
                 val remote = syncRemote(repo)
                 repo.pull(remote, auth = credentialsFor(repo, remote), progress = progressSink())
             }
@@ -356,9 +423,12 @@ internal class VcsBackend(private val ctx: BackendContext) : VcsService {
         }
     }
 
-    override suspend fun push(force: Boolean): UiVcsResult = busy(VcsMessage.ACTIVITY_PUSHING) {
+    override suspend fun push(force: Boolean): UiVcsResult = pushChecked(force) {}
+
+    private suspend fun pushChecked(force: Boolean, validate: (VcsRepository) -> Unit): UiVcsResult = busy(VcsMessage.ACTIVITY_PUSHING) {
         command {
             val sync = withRepository { repo ->
+                validate(repo)
                 val remote = syncRemote(repo)
                 repo.push(remote, force = force, auth = credentialsFor(repo, remote, push = true), progress = progressSink())
             }

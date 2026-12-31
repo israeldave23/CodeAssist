@@ -37,6 +37,7 @@ class PocketIntegrationTest {
                         val request = e.requestBody.bufferedReader().use { it.readText() }
                         calls.add(request)
                         val content = JsonPrimitive(when {
+                            "one Git commit title" in request -> if ("bad.kt" in request) "bad\nextra" else "Update Main.kt"
                             "coordinated source edits" in request -> """{"edits":[{"slot":1,"before":"printl(1)","after":"println(1)"},{"slot":2,"before":"val n = 0","after":"val n = 1"}]}"""
                             "ONE compiler error" in request -> answer
                             else -> "done"
@@ -131,6 +132,26 @@ class PocketIntegrationTest {
                         assertEquals(active, tools.activeProfile())
                         assertEquals(local.model, agent.config().model)
                         assertEquals(1, tools.profiles().size)
+                        val staged = UiVcsChange("src/Main.kt", "Main.kt", "src", "modified", true)
+                        val pending = calls.size
+                        assertNull(tools.prepareCommitTitle(listOf(staged.copy(staged = false))))
+                        assertNull(tools.prepareCommitTitle(listOf(staged.copy(path = "line\nfeed"))))
+                        assertNull(tools.prepareCommitTitle(List(41) { staged }))
+                        val title = assertNotNull(tools.prepareCommitTitle(listOf(staged)))
+                        assertContains(title.destination, local.model)
+                        assertEquals("modified  src/Main.kt", title.prompt)
+                        agent.setModel("other/model")
+                        assertFails { title.send() }
+                        assertEquals(pending, calls.size)
+                        agent.setModel(local.model)
+                        assertEquals("Update Main.kt", title.send())
+                        val payload = calls.drop(pending).single()
+                        assertContains(payload, title.prompt)
+                        for (secret in listOf("printl(1)", "example-project-guidance", "private-demo-task",
+                                "Reply with done", "Counter.kt", project.toString())) assertFalse(secret in payload)
+                        val bad = assertNotNull(tools.prepareCommitTitle(listOf(staged.copy(path = "bad.kt"))))
+                        assertFails { bad.send() }
+                        assertEquals(original, src.readText())
                         val paths = listOf("Main.kt", "Counter.kt")
                         assertTrue(tools.sourceCatalog().paths.containsAll(paths))
                         val priorCalls = calls.size

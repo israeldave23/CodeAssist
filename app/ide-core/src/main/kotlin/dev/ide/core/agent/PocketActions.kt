@@ -115,6 +115,26 @@ internal class PocketActions(
     private val review = java.util.concurrent.atomic.AtomicReference<Draft?>(null)
     private val requestLock = kotlinx.coroutines.sync.Mutex()
 
+    override fun prepareCommitTitle(files: List<UiVcsChange>): CommitTitleRequest? {
+        if (files.isEmpty() || files.size > 40 || files.any { !it.staged || it.conflicted }) return null
+        val project = ctx.servicesOrNull ?: return null
+        val prompt = files.joinToString("\n") { "${it.status}  ${it.path}" }
+        if (prompt.length > 2400 || files.any { f ->
+                f.path.startsWith('/') || f.path.split('/').any { it == ".." } ||
+                    (f.path + f.status).any { it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt() }
+            }) return null
+        val identity = host.fixIdentity()
+        val cfg = host.config()
+        if (!cfg.configured) return null
+        val name = cfg.providers.firstOrNull { it.id == cfg.selectedProvider }?.displayName ?: cfg.selectedProvider
+        val destination = listOf(name, cfg.model.ifBlank { "Default model" }).joinToString(" · ")
+        return CommitTitleRequest(destination, prompt) {
+            check(project === ctx.servicesOrNull) { "Reopen the project before drafting." }
+            checkIdle()
+            host.requestCommitTitle(identity, prompt)
+        }
+    }
+
     override suspend fun sourceCatalog(): SourceCatalog {
         val project = checkNotNull(ctx.servicesOrNull) { "Open a project in the editor first." }
         val result = withContext(Dispatchers.IO) { ReviewedEdits.catalog(project.workspaceRoot) }

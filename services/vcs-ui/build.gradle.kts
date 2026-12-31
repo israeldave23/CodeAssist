@@ -29,6 +29,12 @@ kotlin {
     }
 
     sourceSets {
+        val desktopTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(compose.desktop.currentOs)
+            }
+        }
         commonMain.dependencies {
             // The IDE shell: GlassSurface, the Ca theme, Primitives. `:ide-ui` re-exposes `:ide-ui-api`
             // (IdeBackend + the UI-contribution model) via `api`, so the UiPlugin / ToolWindow SPI comes

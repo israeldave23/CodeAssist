@@ -20,6 +20,9 @@ interface VcsRepository : AutoCloseable {
     /** A fresh snapshot of the working tree. */
     fun status(): VcsStatus
 
+    /** Opaque local comparison of HEAD, operation and the entire staged tree. Null disables review. */
+    fun reviewState(): Any? = null
+
     /** Local branches, plus remote-tracking ones when [includeRemote]. */
     fun branches(includeRemote: Boolean = true): List<VcsBranch>
 

@@ -41,6 +41,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.ide.ui.backend.GitAction
+import dev.ide.ui.backend.PocketAgent
+import dev.ide.ui.backend.PocketGit
 import dev.ide.ui.backend.UiVcsChange
 import dev.ide.ui.backend.UiVcsResult
 import dev.ide.ui.backend.UiVcsStatus
@@ -480,7 +483,30 @@ private fun WorkingCopy(
     // draft lives outside the composition, per working copy, and survives a look at a diff.
     var message by remember(status.root) { VcsNav.commitDraft(status.root) }
     var amend by remember(ctx.backend) { mutableStateOf(false) }
-    var pushAfter by remember(ctx.backend) { mutableStateOf(true) }
+    var pushAfter by remember(status.root) { mutableStateOf(false) }
+    val git = vcs as? PocketGit
+    var reviewing by remember(status.root) { mutableStateOf<GitAction?>(null) }
+    var submitting by remember(status.root) { mutableStateOf(false) }
+    val action = reviewing
+    if (action != null && git != null) {
+        PocketGitDialog(git, action, status.root, (ctx.backend.agent as? PocketAgent)?.pocket,
+            message, { message = it }, { reviewing = null }) { review, replace, identity ->
+            if (!submitting) {
+                val draft = message
+                reviewing = null
+                submitting = true
+                perform {
+                    try {
+                        val result = review.confirm(draft, replace, identity)
+                        if (result.ok && action == GitAction.Commit && draft == message) message = ""
+                        result
+                    } finally {
+                        submitting = false
+                    }
+                }
+            }
+        }
+    }
     var discarding by remember { mutableStateOf<UiVcsChange?>(null) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -491,8 +517,12 @@ private fun WorkingCopy(
         Column(Modifier.fillMaxSize()) {
             SyncBar(
                 status = status,
-                onPull = { perform { vcs.pull() } },
-                onPush = { perform { vcs.push() } },
+                onPull = {
+                    if (git == null) perform { vcs.pull() } else if (!submitting) reviewing = GitAction.Pull
+                },
+                onPush = {
+                    if (git == null) perform { vcs.push() } else if (!submitting) reviewing = GitAction.Push
+                },
                 onConnect = { ctx.openScreen(VcsService.SCREEN_GITHUB) },
             )
 
@@ -528,7 +558,22 @@ private fun WorkingCopy(
                 }
             }
 
-            CommitBox(
+            if (git != null) {
+                val ready = status.conflicted.isEmpty() && (status.staged.isNotEmpty() ||
+                    status.operation == UiVcsStatus.OP_MERGE || !status.unborn && status.operation == UiVcsStatus.OP_NONE)
+                if (ready) {
+                    PrimaryButton(
+                        text = if (status.staged.isEmpty() && status.operation != UiVcsStatus.OP_MERGE)
+                            "Review amend" else "Review commit",
+                        onClick = { if (!submitting) reviewing = GitAction.Commit },
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        icon = CaIcons.check,
+                    )
+                } else if (status.conflicted.isNotEmpty()) {
+                    Text("Save each resolution, then mark the files resolved.", Modifier.padding(12.dp),
+                        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            } else CommitBox(
                 modifier = Modifier.heightIn(max = commitBoxMax).verticalScroll(rememberScrollState()),
                 message = message,
                 onMessage = { message = it },
@@ -536,7 +581,7 @@ private fun WorkingCopy(
                 onAmend = { amend = it },
                 pushAfter = pushAfter,
                 onPushAfter = { pushAfter = it },
-                canCommit = status.staged.isNotEmpty() || amend,
+                canCommit = status.conflicted.isEmpty() && (status.staged.isNotEmpty() || amend),
                 hasRemote = status.hasRemote,
                 onCommit = {
                     val text = message
