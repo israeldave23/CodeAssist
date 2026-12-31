@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -19,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.ide.ui.backend.*
+import dev.ide.ui.icons.CaIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -114,12 +116,18 @@ internal fun GitReviewPanel(
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            val largeText = LocalDensity.current.fontScale > 1.3f
             Text(when (review.action) {
                 GitAction.Commit -> "Review commit"
                 GitAction.Push -> "Review push"
                 GitAction.Pull -> "Review pull"
-            }, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            TextButton(onClick = onClose) { Text("Cancel") }
+            }, Modifier.weight(1f), fontWeight = FontWeight.Bold,
+                style = if (largeText) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge)
+            if (largeText) {
+                IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+                    Icon(CaIcons.close, contentDescription = "Cancel")
+                }
+            } else TextButton(onClick = onClose) { Text("Cancel") }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
