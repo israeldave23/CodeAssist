@@ -7,8 +7,8 @@ See [project status](PROJECT_STATUS.md) for the tested build and remaining check
 | Alpha 06 | Run reliability, cancellation and dependency diagnostics |
 | Alpha 07 | Reviewed multi-file changes with the selected model, optional guidance and group recovery |
 | Alpha 08 | Adaptive phone controls, open tabs, file-by-file review, whitespace and accessibility |
-| Alpha 09 (next) | Editor navigation and refactoring |
-| Alpha 10 | Git and GitHub workflows |
+| Alpha 09 | File outline, line and column jumps, recent locations, resolved uses and reviewed local rename |
+| Alpha 10 (next) | Git and GitHub workflows |
 | Beta | Terminal, debugging, framework feasibility and offline performance |
 | Release candidates | Persistent signing, physical device coverage and upgrade tests |
 

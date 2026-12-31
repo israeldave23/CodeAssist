@@ -1,9 +1,15 @@
 # DGA Pocket IDE 2
 
 This personal Android build is based on [CodeAssist](https://github.com/tyron12233/CodeAssist)
-3.58.1. **DGA Pocket IDE Alpha 8** (2.0.0-alpha08, code 160) uses
-`com.dga.pocketide.alpha08`. It can be installed alongside Alpha 7. Keep your existing
+3.58.1. **DGA Pocket IDE Alpha 9** (2.0.0-alpha09, code 161) uses
+`com.dga.pocketide.alpha09`. It can be installed alongside Alpha 8. Keep your existing
 installation while you export and verify copies of your projects.
+
+Open a text file and tap **More → Code tools**. Type a symbol name, a line number
+or `12:3` to jump to line 12, column 3. Use **Recent** to retrace a jump. To rename a
+Kotlin or Java local variable, put the cursor on its name and open **Usages**.
+Review the changed lines before applying. One Undo reverses the rename.
+See [Code tools](docs/pocket-v2.md#navigate-and-rename-code).
 
 On phones, dismiss the keyboard to see **Files** and **Build** in the bottom bar.
 Under **More** you can jump to a file, switch between open tabs without losing

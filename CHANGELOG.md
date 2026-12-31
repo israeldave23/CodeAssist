@@ -1,5 +1,17 @@
 # Pocket IDE changes
 
+## 2.0.0-alpha09 (161)
+
+- Added **More → Code tools** for phones. Search declarations in the current
+  buffer or enter a one-based line and optional column.
+- Added in-file usage navigation and quick access to Back, Forward, Last edit and
+  recent locations. A failed file open no longer moves the cursor in a different tab.
+- Added a local variable rename preview for Kotlin and Java. Review all affected
+  lines and apply them to the open tab as one undoable edit.
+- Added tests for the language services, editor history, input validation, undo,
+  phone controls and Android Back. Updated the APK checks for the new editor tools.
+- The preview uses `com.dga.pocketide.alpha09` and a separate test key.
+
 ## 2.0.0-alpha08 (160)
 
 - Put Files and Build in the compact editor bar. Keep all buttons in the same order

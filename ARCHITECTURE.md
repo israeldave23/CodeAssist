@@ -65,3 +65,25 @@ suffix. The two inner spans determine the highlights. This is linear in snippet 
 Whitespace symbols are computed from those spans for display only. Original source
 snapshots, approval and restore stay in the core services. Switching the displayed file
 does not modify the selection or initiate a provider request.
+
+## Editor tools in Alpha 09
+
+`DestinationSheets` opens `CodeToolsSheet` from the compact More menu. The sheet
+captures the active tab, its immutable `EditorDocument` and the starting caret.
+`CodePanelState` owns the page, input and pending preview. Leaving the sheet drops
+the draft. The editor session continues to own the actual text.
+
+- **Outline** asks `EditorService.fileStructure` for declarations in the live text.
+  Numeric positions use the document's line index. `IdeUiState.jumpInEditor` records
+  the old position and moves the cursor without reopening or saving the file.
+- **Recent** uses the existing `NavigationHistory` and the tab edit order. Opening
+  another path checks the active path again before placing the cursor.
+- **Usages** requests `usageHighlights` and `prepareRename`. The Java and Kotlin
+  language services identify the target and its occurrences. The local rename
+  requires the matching language and local kind, a declaration or write at the
+  start, a hit at the caret, exact token text and ordered non-overlapping ranges.
+- **Preview** groups changes by line. Confirmation checks tab identity, view mode,
+  document identity, caret, read-only and stale flags, composition and inline editing.
+  `LocalRename.applyTo` replaces the ranges from highest to lowest inside a single
+  editor batch. The caret follows the selected reference. Normal dirty tracking,
+  saving, Undo and Redo stay in the editor. No project-wide write or AI call runs.

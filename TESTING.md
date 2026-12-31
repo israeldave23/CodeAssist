@@ -1,4 +1,4 @@
-# Alpha 08 verification
+# Alpha 09 verification
 
 Use a clean checkout and an Android SDK with platforms 36 and 36.1 and Build Tools
 36.0.0. See [the build guide](docs/pocket-v2.md#build-and-check-from-source) for the
@@ -15,7 +15,8 @@ tests. A downloadable artifact alone does not establish that the test job passed
    installation, returns to the IDE and builds a debug bundle. The picker test opens
    an editor project, navigates through AI chat and checks the local file selection screen.
    The workspace test opens Files, Build and More from the compact bar, checks
-   button bounds and uses Android Back after each panel.
+   button bounds and uses Android Back after each panel. The Code tools test opens
+   More, checks the three pages, opens Recent and uses Back to return to the editor.
 
    ```sh
    ./gradlew :ide-android-e2e:connectedProfileAndroidTest -Pcodeassist.r8=false \
@@ -30,6 +31,29 @@ tests. A downloadable artifact alone does not establish that the test job passed
    entries check the remaining count. Repeat on a low-memory device.
 6. For live 9Router testing, use an approved test endpoint and profile. Check both the
    model and tool responses. Never record credentials or private prompts in reports.
+
+## Code tools
+
+```sh
+./gradlew :ide-core:test --tests 'dev.ide.core.PocketCodeEngineTest'
+./gradlew :ide-ui-screens:desktopTest --tests '*PocketCodeToolsTest' --tests '*PocketWorkspaceTest'
+```
+
+- `PocketCodeEngineTest` checks the real Java and Kotlin services on temporary
+  projects. Each fixture includes the same name in a second method or function,
+  a comment and a string. Check the two expected offsets and a live outline edit.
+- `PocketCodeToolsTest` checks UTF-16 boundaries, CRLF, invalid positions, history,
+  usage validation, name collisions, preview grouping, stale buffers, Undo and
+  Redo. Inspect `code-outline`, `code-jump`, `code-usages`, `code-recent`,
+  `code-review` and `code-large` PNGs. The desktop scene uses sample results.
+- `PocketReviewTest.openCodeToolsAndInspectRecentLocations` checks Android navigation.
+  It does not perform a rename on the emulator.
+
+For manual checks, follow the [rename example](docs/pocket-v2.md#rename-a-local-variable)
+in a project copy. Verify a keyboard-driven jump, switch files, use Recent, then
+preview and cancel. Apply once and try Undo and Redo before saving. Reopen and build.
+Check a read-only tab, a file changed outside the editor and a narrow split window
+with display text at 200%. Verify TalkBack announces actions and changed lines.
 
 ## Multi-file review
 
@@ -50,7 +74,7 @@ The CI run saves the test result XML and Compose previews in `Pocket-reports`.
 | PocketHistoryTest | Backwards-compatible single fixes, damaged history, build outcomes and offline restore |
 | PocketIntegrationTest | Real IDE services and a loopback model endpoint, provider changes, consent, Plan only, selective apply and undo |
 | PocketPanelsTest and PocketHistoryUiTest | Narrow-screen previews, history interactions and grouped restore UI |
-| PocketReviewTest | Android navigation, target bounds, Back and local file picker without credentials |
+| PocketReviewTest | Android navigation, Code tools, target bounds, Back and local file picker without credentials |
 | PocketWorkspaceTest | Button actions at 320 dp, normal and double text size, optional tools absent, 3 and 14 notifications, size changes |
 | PocketComparisonTest | Exact highlighted range, insertion, deletion, emoji, whitespace and wide and narrow previews |
 

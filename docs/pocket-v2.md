@@ -1,11 +1,11 @@
-# DGA Pocket IDE 2.0.0-alpha08 for Android
+# DGA Pocket IDE 2.0.0-alpha09 for Android
 
-Alpha 8 uses Android 8.0 or later, version code 160 and package
-`com.dga.pocketide.alpha08`. It is based on CodeAssist 3.58.1.
+Alpha 9 uses Android 8.0 or later, version code 161 and package
+`com.dga.pocketide.alpha09`. It is based on CodeAssist 3.58.1.
 
 ## Before installing
 
-Install the new test APK alongside Alpha 7. Each version has separate app storage and
+Install the new test APK alongside Alpha 8. Each version has separate app storage and
 provider settings. Leave the previous installation intact until you have exported and tested
 a copy of each project. The test certificate in the linked build belongs to that run alone.
 
@@ -22,7 +22,7 @@ uses the existing side rails.
 | Source | Version control when its plugin is enabled |
 | AI | Chat when it is the primary right-side tool |
 | Build | The build console, including before the first build. Tapping Build never starts a build. |
-| More | File shortcuts, notifications and project tools |
+| More | Code tools, file shortcuts, notifications and project tools |
 
 Use **Back** to dismiss the active drawer, console or More sheet. The play button
 still starts Run. A check, cross or dash on Build indicates success, failure or a
@@ -42,6 +42,49 @@ there are ten or more unread notifications. Open **More** to check notifications
 Larger text can move the bottom controls into two rows. In short windows, scroll the
 row sideways if needed. You can still open Files from the top bar or swipe up for Build.
 
+## Navigate and rename code
+
+Open a text file on a phone. Dismiss the keyboard, then tap **More → Code tools**.
+The header shows the current filename and cursor position. The editor uses the open
+buffer, including unsaved changes. These tools do not require an AI account.
+
+| Tab | What to do |
+| --- | --- |
+| Outline | Filter this file's declarations by name or detail. Tap one to jump. Use **Search project symbols** for other files. |
+| Usages | Put the cursor on a name before opening the sheet. Tap a resolved read, declaration or write to go there in this file. |
+| Recent | Choose **Back**, **Forward**, **Last edit** or a listed location. A new jump clears Forward. Android Back dismisses the sheet. |
+
+Enter `12` to jump to the start of line 12, or `12:3` for its third column. Tap the
+result to move. Both numbers start at one. Columns count UTF-16 units, so a tab counts
+as one and many emoji count as two. A jump cannot split a surrogate pair or land inside
+a Windows line ending. Invalid input leaves the cursor alone.
+
+### Rename a local variable
+
+For example, consider this Kotlin function.
+
+```kotlin
+fun subtotal(price: Int): Int {
+    val qty = 2
+    return price * qty
+}
+```
+
+1. Put the cursor on either occurrence of `qty`. Choose **More → Code tools → Usages**.
+2. In **New variable name**, enter `quantity`. Tap **Preview rename**.
+3. Check the minus and plus lines. Both the declaration and the read should change.
+   **Edit name** or Android Back returns to the input. Closing cancels the preview.
+4. Tap **Apply rename** after the last changed line. One editor **Undo** restores both
+   names. Redo reapplies them. Save using your usual editor settings and run a build.
+
+The rename edits this tab only. It uses language-service results with no text-search
+fallback. Classes, fields and parameters need the existing refactoring commands.
+If the rename field is missing, check that indexing finished, the file is editable and
+the cursor is on a Kotlin or Java local variable. Reopen Code tools after resolving
+any changes on disk. Choose a fresh name using ASCII letters, digits and underscores.
+A name must be at most 80 characters, must not start with a digit and cannot consist
+of underscores alone. Reserved words and names already in the file are blocked.
+
 ## Run a Java project
 
 1. Create an Android App using Java or open a saved project. Save your edits.
@@ -56,7 +99,7 @@ row sideways if needed. You can still open Files from the top bar or swipe up fo
 ## Move your work from an earlier alpha
 
 1. Leave the old app installed. Save your edits and export a copy of each project.
-2. Import a copy into Alpha 8. Check the files and build it before relying on the copy.
+2. Import a copy into Alpha 9. Check the files and build it before relying on the copy.
 3. Use **Copy handoff** in the old version and follow the import steps below for each project's notes.
 4. Recreate provider profiles separately. Saved keys and Auto-Fix history stay in the old app.
 
@@ -252,24 +295,24 @@ Keep the keystore used to sign your own builds outside Git. To install updates o
 existing build, its package, signing identity and version code must be compatible.
 
 ```sh
-./gradlew :ide-core:test --tests 'dev.ide.core.agent.Pocket*' --tests 'dev.ide.core.PocketRunTest'
+./gradlew :ide-core:test --tests 'dev.ide.core.agent.Pocket*' --tests 'dev.ide.core.PocketRunTest' --tests 'dev.ide.core.PocketCodeEngineTest'
 ./gradlew :agent-ui:desktopTest --tests '*PocketPanelsTest'
 ./gradlew :ide-ui-components:desktopTest --tests '*PocketHistoryUiTest' --tests '*PocketComparisonTest'
-./gradlew :ide-ui-screens:desktopTest --tests '*PocketWorkspaceTest'
+./gradlew :ide-ui-screens:desktopTest --tests '*PocketWorkspaceTest' --tests '*PocketCodeToolsTest'
 ./gradlew :ide-core:test --tests 'dev.ide.core.Android*BuildTest' --tests 'dev.ide.core.AndroidPureKotlinActivityTest'
 ./gradlew :ide-android:assembleProfile -Pcodeassist.r8=false
 python3 tools/verify_ad_free.py app/ide-android/build/outputs/apk/profile/*.apk
 ```
 
-The commands below use the certificate for the Alpha 8 APK listed in PROJECT_STATUS.md.
+The commands below use the certificate for the Alpha 9 APK listed in PROJECT_STATUS.md.
 For your own build, replace the fingerprint with the SHA-256 digest from your trusted signing key.
 With `--device`, put Android Platform Tools on PATH and choose a dedicated, booted test device.
 The check reinstalls with `adb install -r` and stops the current app process, so save any open
 work first. It never uninstalls an existing package.
 
 ```sh
-python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha08.apk --certificate 3d6d5f40aeb524fece4a55e691d0b97745dbdfb03d4816047c971da3c8c02f70
-python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha08.apk --certificate 3d6d5f40aeb524fece4a55e691d0b97745dbdfb03d4816047c971da3c8c02f70 --device emulator-5554
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha09.apk --certificate ad578e97107d03b75d12b07257f6a81b800bbaaeee435f25a8cfdcdb65179446
+python3 tools/verify_pocket.py DGA-Pocket-IDE-2.0.0-alpha09.apk --certificate ad578e97107d03b75d12b07257f6a81b800bbaaeee435f25a8cfdcdb65179446 --device emulator-5554
 ```
 
 To check a sample on a disposable emulator, set `POCKET_SAMPLE_APK` to a new absolute file

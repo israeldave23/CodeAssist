@@ -22,3 +22,8 @@ For workspace changes, test the compact layout with and without the optional too
 and at normal and double text size. Keep the editor's reserved space in sync with
 the dock. Check that changing the displayed file or whitespace never grants approval.
 Review the Android navigation test and the Compose snapshots before updating status.
+
+For Code tools, keep navigation on the live editor document. Require resolved local
+references and a current editable tab before applying a reviewed rename. Run the two
+language-service fixtures, the editor and UI checks and the Android Code tools test
+listed in TESTING.md. Verify one-step Undo and Redo and inspect the large-text preview.

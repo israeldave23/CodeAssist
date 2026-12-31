@@ -1,8 +1,19 @@
-# Alpha 08 limitations
+# Alpha 09 limitations
 
 - This preview uses a separate package and a disposable test certificate. Import a
   project copy and configure provider profiles in the new installation. Private history
   and keys stay in the original app. A future in-place update requires signing continuity.
+- The Code tools sheet is on the compact layout. Wide layouts retain the existing
+  menus and shortcuts. The new sheet uses English labels.
+- Code tools skips outline and usage analysis above 300,000 UTF-16 units. Jumps
+  still work by line. Availability depends on the active language service and
+  indexing. A result list can be incomplete for broken or unsupported code.
+- The reviewed rename is for resolved local variables in `.kt` and `.java` only.
+  It accepts simple ASCII names and at most 500 occurrences. It can reject a
+  harmless name that also occurs in a comment or another scope. It does not
+  prove that a rename preserves program behavior. Inspect the preview and build.
+- A project edit can move a recorded location. History tracks offsets and merges
+  multiple stops on the same line. Undo depends on the open editor session.
 - The compact bar hides during ordinary keyboard input, a focused lesson, Zen mode
   or a full-screen preview. In a short or very narrow split window, scroll the row
   sideways to see the other buttons. The wide editor still uses its side rails.
